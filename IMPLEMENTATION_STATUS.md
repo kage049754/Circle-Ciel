@@ -5,7 +5,7 @@
 - Latest merged implementation: 30f2aea177b915e4833b5389aebac765440c5173.
 - P0: Android scaffold, manifest, CI, and debug APK build verified.
 - P1 merged: MangaDex safe-rated search, series details, English chapter feed with scanlation-group credits, at-home page resolver, and vertical Coil reader.
-- P2 draft PR #3: Room local library and reading progress; branch cc/p2-library-progress; latest commit 200a24e2309f543c3954e708c847f6c7c0721076.
+- P2 draft PR #3: Room local library and reading progress; branch cc/p2-library-progress; latest commit b095a3491615dcb726fb0fc4b5fc4bf435643bac.
 - Toolchain: AGP 8.13.2, Kotlin 2.2.21, Gradle 8.13, JDK 17, compile/target SDK 36, min SDK 23; Room 2.8.5/KSP2 2.3.16 added in PR #3.
 - Gradle wrapper launcher scripts/JAR: not committed; CI installs pinned Gradle 8.13 directly.
 - Android CI concurrency cancellation has been removed; active workflows are not cancelled by newer pushes.
@@ -22,8 +22,8 @@
 | MangaDex source search | Merged | Main branch |
 | MangaDex series details/chapter feed | Merged | Main branch; PR #2 combined validation run 53029289074 |
 | Vertical chapter reader | Merged | Main branch; PR #2 CI passed, artifact 18356801067 |
-| Merged P1 main CI | In progress | Run 53029633176, job 164202609944; unit tests/lint passed, APK assembly in progress |
-| Local library and progress persistence | Draft PR; CI active | PR #3, run 53029852401, job 164203303249 |
+| Merged P1 main CI | Passed | Run 53029633176, job 164202609944; all steps succeeded; artifact 18357056595 |
+| Local library and progress persistence | Draft PR; CI active | PR #3, runs 53029852401 / 164203303249 (older head) and 53029947760 / 164203625879 (latest head) |
 | Physical-device install/launch | Not tested | Requires connected Android device |
 
 ## CI failure and correction
@@ -36,8 +36,8 @@
 The adapter uses the public read-only MangaDex API and requests safe-rated search results. Chapter listings default to English and retain scanlation-group credit. MangaDex requires attribution and honoring removal requests. Ads and paid services are prohibited for MangaDex-powered apps. Chapter page resolution uses the at-home server endpoint and returned data/data-saver filenames; at-home URLs are temporary and are requested afresh when opening a chapter. API documentation: https://gitlab.com/mangadex-pub/mangadex-api-docs/-/blob/main/index.md
 
 ## Active tasks
-1. Validate merged P1 main run 53029633176 through artifact upload.
-2. Validate P2 PR #3 Room generation, local library UI, and reading progress persistence.
+1. P1 merged main build verified; APK artifact 18357056595 uploaded.
+2. Validate latest P2 PR #3 run 53029947760 / job 164203625879; older run 53029852401 / job 164203303249 is also active on an earlier head.
 3. Fix any CI failures using actual logs, rebuild, verify APK.
 4. Continue P2 with durable download queue, offline chapter storage/resolver, process-death and network-loss recovery.
 5. Continue P3 extension catalog and tested Mihon-style compatibility boundary.
