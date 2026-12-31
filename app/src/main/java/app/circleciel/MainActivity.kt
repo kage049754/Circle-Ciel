@@ -59,6 +59,8 @@ import app.circleciel.source.MangaDexSource
 import app.circleciel.source.MangaSeries
 import app.circleciel.source.MangaChapter
 import kotlinx.coroutines.launch
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 
 private val Night = Color(0xFF101116)
 private val Panel = Color(0xFF1A1C24)
@@ -253,6 +255,32 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
                     Text("Scanlation: ${chapter.scanlationGroup ?: "Group not credited in API response"}", color = Muted, fontSize = 11.sp)
                 }
             }
+        }
+    }
+}
+@Composable
+private fun ChapterReaderScreen(source: MangaDexSource, seriesTitle: String, chapter: MangaChapter, onBack: () -> Unit) {
+    var pages by remember(chapter.id) { mutableStateOf<List<app.circleciel.source.ChapterPage>>(emptyList()) }
+    var loading by remember(chapter.id) { mutableStateOf(true) }
+    var error by remember(chapter.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(chapter.id) {
+        try { pages = source.getPages(chapter.id) }
+        catch (failure: Exception) { error = failure.message ?: "Unable to load chapter pages." }
+        finally { loading = false }
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize().background(Color.Black), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                TextButton(onClick = onBack) { Text("‹  BACK TO CHAPTERS", color = Accent, fontWeight = FontWeight.Bold) }
+                Text(seriesTitle, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(listOfNotNull(chapter.chapterNumber?.let { "Chapter $it" }, chapter.title).joinToString(" · ").ifBlank { "Chapter" }, color = Muted, fontSize = 12.sp)
+                Text("Scanlation: ${chapter.scanlationGroup ?: "Group not credited in API response"} · MangaDex", color = Accent, fontSize = 10.sp)
+            }
+        }
+        if (loading) item { Box(Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Accent) } }
+        error?.let { message -> item { Text(message, color = Color(0xFFFF8A80), modifier = Modifier.padding(20.dp), fontSize = 13.sp) } }
+        items(pages, key = { it.index }) { page ->
+            AsyncImage(model = page.imageUrl, contentDescription = "Page ${page.index + 1}", contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth())
         }
     }
 }
