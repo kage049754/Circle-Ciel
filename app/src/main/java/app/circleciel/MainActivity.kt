@@ -115,7 +115,7 @@ private fun CircleCielApp() {
             }
         ) { padding ->
             when (selected) {
-                0 -> HomeScreen(padding)
+                0 -> HomeScreen(padding, database)
                 1 -> BrowseScreen(database)
                 2 -> LibraryScreen(database)
                 else -> EmptyDestination("Downloads", "Your offline chapters will appear here.")
@@ -125,7 +125,19 @@ private fun CircleCielApp() {
 }
 
 @Composable
-private fun HomeScreen(padding: PaddingValues) {
+private fun HomeScreen(padding: PaddingValues, database: CircleCielDatabase) {
+    val latestProgress by database.readingProgressDao().observeLatestProgress().collectAsState(initial = null)
+    var resumeProgress by remember { mutableStateOf<ReadingProgressEntity?>(null) }
+    if (resumeProgress != null) {
+        val saved = resumeProgress!!
+        ChapterReaderScreen(
+            MangaDexSource(), saved.seriesId, saved.seriesTitle,
+            MangaChapter(saved.chapterId, saved.chapterNumber, saved.chapterTitle, "en", saved.scanlationGroup, "", "mangadex"),
+            database,
+            onBack = { resumeProgress = null }
+        )
+        return
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 24.dp),
@@ -169,11 +181,27 @@ private fun HomeScreen(padding: PaddingValues) {
         }
         item {
             Text("YOUR SPACE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().clickable(enabled = latestProgress != null) {
+                    resumeProgress = latestProgress
+                }
+            ) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
                     Text("Continue reading", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                     Spacer(Modifier.height(6.dp))
-                    Text("Your reading progress will show here.", color = Muted, fontSize = 13.sp)
+                    if (latestProgress == null) {
+                        Text("Your reading progress will show here.", color = Muted, fontSize = 13.sp)
+                    } else {
+                        Text(latestProgress!!.seriesTitle, color = Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listOfNotNull(latestProgress!!.chapterNumber?.let { "Chapter $it" }, latestProgress!!.chapterTitle).joinToString(" · "),
+                            color = Muted,
+                            fontSize = 12.sp
+                        )
+                        Text("Page ${latestProgress!!.pageIndex + 1} of ${latestProgress!!.pageCount} · Tap to resume", color = Muted, fontSize = 11.sp)
+                    }
                 }
             }
         }
