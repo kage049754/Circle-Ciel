@@ -26,6 +26,10 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -34,6 +38,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +53,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.circleciel.source.MangaDexSource
+import app.circleciel.source.MangaSeries
+import kotlinx.coroutines.launch
 
 private val Night = Color(0xFF101116)
 private val Panel = Color(0xFF1A1C24)
@@ -88,7 +99,7 @@ private fun CircleCielApp() {
         ) { padding ->
             when (selected) {
                 0 -> HomeScreen(padding)
-                1 -> EmptyDestination("Browse", "Your installed sources will appear here.")
+                1 -> BrowseScreen()
                 2 -> EmptyDestination("Your library", "Series you save will be collected here.")
                 else -> EmptyDestination("Downloads", "Your offline chapters will appear here.")
             }
@@ -157,6 +168,90 @@ private fun HomeScreen(padding: PaddingValues) {
                         Text("Library", color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text("Saved series and collections", color = Muted, fontSize = 12.sp)
                     }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun BrowseScreen() {
+    val source = remember { MangaDexSource() }
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<MangaSeries>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var searched by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(Night),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 24.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("DISCOVER", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("Find a series.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Search the MangaDex catalog.", color = Muted, fontSize = 14.sp)
+        }
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Manga title") },
+                placeholder = { Text("Search titles") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = Accent,
+                    unfocusedBorderColor = Muted,
+                    focusedLabelColor = Accent,
+                    unfocusedLabelColor = Muted,
+                    cursorColor = Accent
+                )
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    scope.launch {
+                        loading = true
+                        error = null
+                        searched = true
+                        try {
+                            results = source.search(query).items
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Unable to reach MangaDex."
+                            results = emptyList()
+                        } finally {
+                            loading = false
+                        }
+                    }
+                },
+                enabled = query.isNotBlank() && !loading,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (loading) "Searching…" else "Search MangaDex") }
+        }
+        item {
+            Text("SOURCE: MANGADEX", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("MangaDex attribution applies. Chapter reading must credit scanlation groups; ads and paid services are not permitted for MangaDex-powered content.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+        if (loading) {
+            item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Accent) } }
+        }
+        error?.let { message -> item { Text(message, color = Color(0xFFFF8A80), fontSize = 13.sp) } }
+        if (searched && !loading && error == null && results.isEmpty()) {
+            item { Text("No matching series found.", color = Muted, fontSize = 14.sp) }
+        }
+        items(results.size) { index ->
+            val series = results[index]
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(series.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    if (series.description.isNotBlank()) Text(series.description.take(240), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text("MangaDex", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
