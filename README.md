@@ -10,10 +10,11 @@ Discover series from supported sources, organize a local library, read chapters 
 
 ## Current implementation
 - Jetpack Compose dark app shell with Home, Browse, Library, and Downloads navigation.
-- Browse includes a read-only MangaDex title search adapter.
-- Search is restricted to MangaDex's safe content rating.
-- MangaDex attribution is shown in Browse. Before enabling chapter reading, the app must credit scanlation groups and support removal requests. MangaDex-powered content cannot be monetized with ads or paid services.
-- Library, chapter details, chapter pages, reader, downloads, extension runtime, and persistence are not implemented yet.
+- Browse provides read-only MangaDex safe-rated title search.
+- The manifest grants internet access for source catalog requests.
+- MangaDex attribution is shown in Browse. Chapter reading must retain scanlation-group credit and honor removal requests. MangaDex-powered content cannot be monetized with ads or paid services.
+- A draft PR adds series details and English chapter listings with group credits. It is awaiting CI validation.
+- Library persistence, page reader, downloads, extension runtime, and backup/restore are not implemented yet.
 
 ## Technology
 Kotlin, Jetpack Compose, Android Gradle Plugin 8.13.2, Kotlin 2.2.21, Gradle 8.13, JDK 17, compile/target SDK 36, min SDK 23. CI installs pinned Gradle 8.13 directly; the standard wrapper launcher/JAR remains outstanding.
