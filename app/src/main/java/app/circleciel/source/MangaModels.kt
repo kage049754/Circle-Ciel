@@ -1,0 +1,20 @@
+package app.circleciel.source
+
+data class MangaSeries(
+    val id: String,
+    val title: String,
+    val description: String,
+    val coverUrl: String?,
+    val sourceId: String
+)
+
+data class SourceSearchResult(
+    val items: List<MangaSeries>,
+    val total: Int
+)
+
+interface MangaSource {
+    val id: String
+    val displayName: String
+    suspend fun search(query: String, offset: Int = 0, limit: Int = 20): SourceSearchResult
+}
