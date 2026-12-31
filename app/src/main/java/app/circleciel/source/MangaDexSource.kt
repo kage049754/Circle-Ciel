@@ -176,6 +176,33 @@ class MangaDexSource : MangaSource {
         SourceChapterResult(chapters, root.optInt("total", chapters.size))
     }
 
+
+    override suspend fun getPages(chapterId: String, dataSaver: Boolean): List<ChapterPage> =
+        withContext(Dispatchers.IO) {
+            require(chapterId.isNotBlank()) { "Chapter ID is required." }
+            val root = requestJson("/at-home/server/$chapterId")
+            val baseUrl = root.optString("baseUrl").takeIf { it.startsWith("https://") }
+                ?: throw IOException("MangaDex returned an invalid page server.")
+            val chapter = root.optJSONObject("chapter") ?: throw IOException("MangaDex returned no chapter page data.")
+            val hash = chapter.optString("hash").takeIf { it.isNotBlank() }
+                ?: throw IOException("MangaDex returned no chapter hash.")
+            val fileNames = chapter.optJSONArray(if (dataSaver) "dataSaver" else "data")
+                ?: throw IOException("No pages are available for this chapter.")
+            buildList {
+                for (index in 0 until fileNames.length()) {
+                    val fileName = fileNames.optString(index).takeIf { it.isNotBlank() } ?: continue
+                    val encodedName = java.net.URLEncoder.encode(fileName, Charsets.UTF_8.name()).replace("+", "%20")
+                    add(
+                        ChapterPage(
+                            index = index,
+                            imageUrl = "$baseUrl/${if (dataSaver) "data-saver" else "data"}/$hash/$encodedName",
+                            sourceId = id
+                        )
+                    )
+                }
+            }.also { if (it.isEmpty()) throw IOException("MangaDex returned an empty chapter.") }
+        }
+
     private fun requestJson(path: String): JSONObject {
         val connection = (URL("https://api.mangadex.org$path").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
