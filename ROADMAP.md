@@ -4,15 +4,15 @@ Deliver working vertical slices. Prioritize a usable reader over broad feature c
 
 ## P0 — Repository and build foundation
 - [x] Android scaffold, application ID, versioning, pinned compatible Android/Kotlin/Gradle toolchain. Standard Gradle wrapper launcher is still outstanding.
-- [ ] Execute CI for debug build, unit tests, lint, APK artifact upload (workflow definition committed; run/artifact not yet verified).
+- [x] Execute CI for debug build, unit tests, lint, APK artifact upload (run 53027476802, job 164195464095; all steps succeeded; artifact 18353999752).
 - [x] Initial Compose app shell, dark theme, Home/Browse/Library/Downloads navigation (adaptive refinements remain).
-- [ ] Architecture decisions and build instructions.
-**Exit:** clean checkout builds a debug APK in CI and the app launches.
+- [x] Architecture decisions and build instructions documented.
+**Exit:** CI debug APK builds and is uploaded. Physical install/launch is still unverified.
 
 ## P1 — Reading foundation
-- [ ] Source API and normalized series/chapter/page models.
-- [ ] One legally usable demonstrator source adapter.
-- [ ] Browse/search/detail/chapter list.
+- [ ] Source API and normalized series/chapter/page models (series model and source interface implemented; chapter/page models remain).
+- [x] One legally usable demonstrator source adapter (MangaDex read-only search; comply with attribution, group-credit, takedown, and no-ads/no-paid-service requirements).
+- [ ] Browse/search/detail/chapter list (title search UI is implemented; detail and chapter feed remain).
 - [ ] Vertical webtoon and paged LTR/RTL reader.
 - [ ] Save/restore reading progress.
 **Exit:** browse a supported source, open/read a chapter, leave, and resume.
