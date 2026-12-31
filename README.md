@@ -17,7 +17,7 @@ A polished Android app for discovering content from supported sources, organizin
 - Chapter updates, optional tracking, backup/restore, themes, accessibility, and adaptive phone/tablet layouts.
 
 ## Technology direction
-Android-first; Kotlin; Jetpack Compose; Room; WorkManager; Ktor; Coil; modular Gradle project. Pin a mutually compatible stable toolchain. The initial CI currently installs Gradle 8.13 directly; standard wrapper launcher files are pending. No mandatory account or cloud service for core reading.
+Android-first; Kotlin; Jetpack Compose; Room; WorkManager; Ktor; Coil; modular Gradle project. Pin a mutually compatible stable toolchain. CI currently installs pinned Gradle 8.13 directly; standard wrapper launcher files are pending. No mandatory account or cloud service for core reading.
 
 ## Development command
 Send **CC** to start or resume autonomous Circle Ciel development. Read GODHOOD_MODE.md and follow CC_MODE.md and ROADMAP.md.
@@ -30,4 +30,4 @@ Send **CC** to start or resume autonomous Circle Ciel development. Read GODHOOD_
 - IMPLEMENTATION_STATUS.md — verified progress and next action.
 
 ## Current state
-Planning documentation only. No Android implementation or APK exists yet.
+An initial Jetpack Compose Android shell and GitHub Actions workflow are committed. The first CI attempt exposed an obsolete Android SDK package in setup; the workflow has been corrected, but a successful build and APK artifact are still pending.
