@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import app.circleciel.source.MangaDexSource
 import app.circleciel.source.MangaSeries
 import app.circleciel.source.MangaChapter
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
@@ -329,6 +330,7 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
         }
     }
 }
+@OptIn(FlowPreview::class)
 @Composable
 private fun ChapterReaderScreen(source: MangaDexSource, seriesId: String, seriesTitle: String, chapter: MangaChapter, database: CircleCielDatabase, onBack: () -> Unit) {
     var pages by remember(chapter.id) { mutableStateOf<List<app.circleciel.source.ChapterPage>>(emptyList()) }
