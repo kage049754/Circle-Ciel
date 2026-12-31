@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +39,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -54,7 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.circleciel.source.MangaDexSource
 import app.circleciel.source.MangaSeries
+import app.circleciel.source.MangaChapter
 import kotlinx.coroutines.launch
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 
 private val Night = Color(0xFF101116)
 private val Panel = Color(0xFF1A1C24)
@@ -183,80 +189,106 @@ private fun BrowseScreen() {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var searched by remember { mutableStateOf(false) }
+    var selectedSeries by remember { mutableStateOf<MangaSeries?>(null) }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(Night),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 24.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    if (selectedSeries != null) {
+        SeriesDetailsScreen(source, selectedSeries!!, onBack = { selectedSeries = null })
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize().background(Night), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 24.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Text("DISCOVER", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text("Find a series.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text("Search the MangaDex catalog.", color = Muted, fontSize = 14.sp)
         }
         item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("Manga title") },
-                placeholder = { Text("Search titles") },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedBorderColor = Accent,
-                    unfocusedBorderColor = Muted,
-                    focusedLabelColor = Accent,
-                    unfocusedLabelColor = Muted,
-                    cursorColor = Accent
-                )
-            )
+            OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Manga title") }, placeholder = { Text("Search titles") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Accent, unfocusedBorderColor = Muted, focusedLabelColor = Accent, unfocusedLabelColor = Muted, cursorColor = Accent))
             Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = {
-                    scope.launch {
-                        loading = true
-                        error = null
-                        searched = true
-                        try {
-                            results = source.search(query).items
-                        } catch (failure: Exception) {
-                            error = failure.message ?: "Unable to reach MangaDex."
-                            results = emptyList()
-                        } finally {
-                            loading = false
-                        }
-                    }
-                },
-                enabled = query.isNotBlank() && !loading,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (loading) "Searching…" else "Search MangaDex") }
+            Button(onClick = { scope.launch { loading = true; error = null; searched = true; try { results = source.search(query).items } catch (failure: Exception) { error = failure.message ?: "Unable to reach MangaDex."; results = emptyList() } finally { loading = false } } }, enabled = query.isNotBlank() && !loading, modifier = Modifier.fillMaxWidth()) { Text(if (loading) "Searching…" else "Search MangaDex") }
         }
         item {
             Text("SOURCE: MANGADEX", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text("MangaDex attribution applies. Chapter reading must credit scanlation groups; ads and paid services are not permitted for MangaDex-powered content.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("MangaDex attribution applies. Chapter listings show scanlation-group credit. MangaDex-powered apps cannot use ads or paid services.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
-        if (loading) {
-            item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Accent) } }
-        }
+        if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Accent) } }
         error?.let { message -> item { Text(message, color = Color(0xFFFF8A80), fontSize = 13.sp) } }
-        if (searched && !loading && error == null && results.isEmpty()) {
-            item { Text("No matching series found.", color = Muted, fontSize = 14.sp) }
-        }
-        items(results.size) { index ->
-            val series = results[index]
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        if (searched && !loading && error == null && results.isEmpty()) item { Text("No matching series found.", color = Muted, fontSize = 14.sp) }
+        items(results, key = { it.id }) { series ->
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable { selectedSeries = series }) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(series.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     if (series.description.isNotBlank()) Text(series.description.take(240), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-                    Text("MangaDex", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text("MangaDex · View chapters", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
     }
 }
 
+@Composable
+private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeries, onBack: () -> Unit) {
+    var series by remember(initialSeries.id) { mutableStateOf(initialSeries) }
+    var chapters by remember(initialSeries.id) { mutableStateOf<List<MangaChapter>>(emptyList()) }
+    var loading by remember(initialSeries.id) { mutableStateOf(true) }
+    var error by remember(initialSeries.id) { mutableStateOf<String?>(null) }
+    var selectedChapter by remember(initialSeries.id) { mutableStateOf<MangaChapter?>(null) }
+    if (selectedChapter != null) {
+        ChapterReaderScreen(source, series.title, selectedChapter!!, onBack = { selectedChapter = null })
+        return
+    }
+    LaunchedEffect(initialSeries.id) {
+        try { series = source.getSeries(initialSeries.id); chapters = source.getChapters(initialSeries.id).items }
+        catch (failure: Exception) { error = failure.message ?: "Unable to load series details." }
+        finally { loading = false }
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize().background(Night), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            TextButton(onClick = onBack) { Text("‹  BACK TO SEARCH", color = Accent, fontWeight = FontWeight.Bold) }
+            Text(series.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            if (series.description.isNotBlank()) Text(series.description, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+            Text("MANGADEX · SOURCE CREDITS RETAINED", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
+        if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Accent) } }
+        error?.let { message -> item { Text(message, color = Color(0xFFFF8A80), fontSize = 13.sp) } }
+        item { Text("CHAPTERS", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text("English translations · newest first", color = Muted, fontSize = 12.sp) }
+        if (!loading && error == null && chapters.isEmpty()) item { Text("No English chapters are currently listed for this series.", color = Muted, fontSize = 13.sp) }
+        items(chapters, key = { it.id }) { chapter ->
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().clickable { selectedChapter = chapter }) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val number = chapter.chapterNumber?.let { "Chapter $it" } ?: "Chapter"
+                    Text(listOfNotNull(number, chapter.title).joinToString(" · "), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Scanlation: ${chapter.scanlationGroup ?: "Group not credited in API response"}", color = Muted, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun ChapterReaderScreen(source: MangaDexSource, seriesTitle: String, chapter: MangaChapter, onBack: () -> Unit) {
+    var pages by remember(chapter.id) { mutableStateOf<List<app.circleciel.source.ChapterPage>>(emptyList()) }
+    var loading by remember(chapter.id) { mutableStateOf(true) }
+    var error by remember(chapter.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(chapter.id) {
+        try { pages = source.getPages(chapter.id) }
+        catch (failure: Exception) { error = failure.message ?: "Unable to load chapter pages." }
+        finally { loading = false }
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize().background(Color.Black), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                TextButton(onClick = onBack) { Text("‹  BACK TO CHAPTERS", color = Accent, fontWeight = FontWeight.Bold) }
+                Text(seriesTitle, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(listOfNotNull(chapter.chapterNumber?.let { "Chapter $it" }, chapter.title).joinToString(" · ").ifBlank { "Chapter" }, color = Muted, fontSize = 12.sp)
+                Text("Scanlation: ${chapter.scanlationGroup ?: "Group not credited in API response"} · MangaDex", color = Accent, fontSize = 10.sp)
+            }
+        }
+        if (loading) item { Box(Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Accent) } }
+        error?.let { message -> item { Text(message, color = Color(0xFFFF8A80), modifier = Modifier.padding(20.dp), fontSize = 13.sp) } }
+        items(pages, key = { it.index }) { page ->
+            AsyncImage(model = page.imageUrl, contentDescription = "Page ${page.index + 1}", contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
 @Composable
 private fun EmptyDestination(title: String, description: String) {
     Box(Modifier.fillMaxSize().background(Night), contentAlignment = Alignment.Center) {
