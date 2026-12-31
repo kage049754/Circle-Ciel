@@ -39,7 +39,7 @@ Complete the corrected Android CI run, fix any further failures from actual logs
 - Latest main documentation commit: c4c811e61ac3935ab3bd2617713372272fb7e175.
 - Corrected workflow run: 53027476802.
 - Job: 164195464095, "Build, test, and lint".
-- Last observed run state: in_progress; Gradle setup running; Android SDK install and build steps pending.
+- Last observed run state: in_progress; Android SDK setup and package installation succeeded; unit-test task running; lint, APK assembly, APK verification, and artifact upload pending.
 - Run URL: https://github.com/kage049754/Circle-Ciel/actions/runs/53027476802
 - APK artifact: not yet available.
 - Device verification: not started.
