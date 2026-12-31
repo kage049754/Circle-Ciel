@@ -18,6 +18,12 @@ data class MangaChapter(
     val sourceId: String
 )
 
+data class ChapterPage(
+    val index: Int,
+    val imageUrl: String,
+    val sourceId: String
+)
+
 data class SourceSearchResult(
     val items: List<MangaSeries>,
     val total: Int
@@ -39,4 +45,5 @@ interface MangaSource {
         offset: Int = 0,
         limit: Int = 100
     ): SourceChapterResult
+    suspend fun getPages(chapterId: String, dataSaver: Boolean = false): List<ChapterPage>
 }
