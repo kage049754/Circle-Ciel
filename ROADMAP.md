@@ -3,9 +3,9 @@
 Deliver working vertical slices. Prioritize a usable reader over broad feature count.
 
 ## P0 — Repository and build foundation
-- [ ] Android scaffold, application ID, versioning, Gradle wrapper, compatible pinned toolchain.
-- [ ] CI for debug build, unit tests, lint, APK artifact upload.
-- [ ] App shell, theme, navigation, adaptive phone/tablet layout.
+- [x] Android scaffold, application ID, versioning, pinned compatible Android/Kotlin/Gradle toolchain. Standard Gradle wrapper launcher is still outstanding.
+- [ ] Execute CI for debug build, unit tests, lint, APK artifact upload (workflow definition committed; run/artifact not yet verified).
+- [x] Initial Compose app shell, dark theme, Home/Browse/Library/Downloads navigation (adaptive refinements remain).
 - [ ] Architecture decisions and build instructions.
 **Exit:** clean checkout builds a debug APK in CI and the app launches.
 
