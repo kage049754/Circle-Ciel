@@ -1,33 +1,38 @@
 # Circle Ciel (CC)
 
-Circle Ciel is a lightweight, extensible Android manga reader for manga, manhwa, manhua, and webtoons.
+Circle Ciel is a standalone Android-first reader for manga, manhwa, manhua, and webtoons.
 
 ## Product boundary
-Standalone reader only. IRISORA, OCR, translation, image text removal, and translation APIs are explicitly excluded.
+Circle Ciel is independent of IRISORA. OCR, translation, image text removal/reconstruction, and translation APIs are explicitly excluded.
 
-## Finished-product goal
-A polished Android app for discovering content from supported sources, organizing a library, reading smoothly, downloading chapters for offline use, tracking progress, and managing source extensions.
+## Product goal
+Discover series from supported sources, organize a local library, read chapters smoothly, download for offline use, track progress, and manage compatible extensions.
 
-## Core capabilities
-- Source discovery, browsing, search, and series details.
-- Extensible source system with a documented Mihon-style compatibility boundary.
-- Library, categories, favorites, reading progress, and history.
-- Vertical webtoon, LTR, RTL, and paged reading modes.
-- Download queue with pause/resume, retry, storage controls, and offline access.
-- Chapter updates, optional tracking, backup/restore, themes, accessibility, and adaptive phone/tablet layouts.
+## Current implementation
+- Jetpack Compose dark app shell with Home, Browse, Library, and Downloads navigation.
+- Browse includes a read-only MangaDex title search adapter.
+- Search is restricted to MangaDex's safe content rating.
+- MangaDex attribution is shown in Browse. Before enabling chapter reading, the app must credit scanlation groups and support removal requests. MangaDex-powered content cannot be monetized with ads or paid services.
+- Library, chapter details, chapter pages, reader, downloads, extension runtime, and persistence are not implemented yet.
 
-## Technology direction
-Android-first; Kotlin; Jetpack Compose; Room; WorkManager; Ktor; Coil; modular Gradle project. Pin a mutually compatible stable toolchain. CI currently installs pinned Gradle 8.13 directly; standard wrapper launcher files are pending. No mandatory account or cloud service for core reading.
+## Technology
+Kotlin, Jetpack Compose, Android Gradle Plugin 8.13.2, Kotlin 2.2.21, Gradle 8.13, JDK 17, compile/target SDK 36, min SDK 23. CI installs pinned Gradle 8.13 directly; the standard wrapper launcher/JAR remains outstanding.
 
-## Development command
-Send **CC** to start or resume autonomous Circle Ciel development. Read GODHOOD_MODE.md and follow CC_MODE.md and ROADMAP.md.
+## Build
+From a clean checkout with JDK 17, Android SDK platform 36, and build-tools 36.0.0 installed:
+```bash
+gradle testDebugUnitTest
+gradle lintDebug
+gradle assembleDebug
+```
+The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Development
+Send **CC** to resume implementation. Follow GODHOOD_MODE.md, CC_MODE.md, ROADMAP.md, and IMPLEMENTATION_STATUS.md.
 
 ## Project documents
-- GODHOOD_MODE.md — governing engineering and execution rules.
-- CC_MODE.md — the CC command and execution loop.
+- GODHOOD_MODE.md — engineering and execution rules.
+- CC_MODE.md — CC command contract.
 - ARCHITECTURE.md — product and technical architecture.
-- ROADMAP.md — definition of done and milestones.
-- IMPLEMENTATION_STATUS.md — verified progress and next action.
-
-## Current state
-An initial Jetpack Compose Android shell and GitHub Actions workflow are committed. The first CI attempt exposed an obsolete Android SDK package in setup; the workflow has been corrected, but a successful build and APK artifact are still pending.
+- ROADMAP.md — milestones and acceptance criteria.
+- IMPLEMENTATION_STATUS.md — verified progress and resume point.
