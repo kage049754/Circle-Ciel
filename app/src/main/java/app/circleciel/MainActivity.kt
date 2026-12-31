@@ -231,6 +231,11 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
     var chapters by remember(initialSeries.id) { mutableStateOf<List<MangaChapter>>(emptyList()) }
     var loading by remember(initialSeries.id) { mutableStateOf(true) }
     var error by remember(initialSeries.id) { mutableStateOf<String?>(null) }
+    var selectedChapter by remember(initialSeries.id) { mutableStateOf<MangaChapter?>(null) }
+    if (selectedChapter != null) {
+        ChapterReaderScreen(source, series.title, selectedChapter!!, onBack = { selectedChapter = null })
+        return
+    }
     LaunchedEffect(initialSeries.id) {
         try { series = source.getSeries(initialSeries.id); chapters = source.getChapters(initialSeries.id).items }
         catch (failure: Exception) { error = failure.message ?: "Unable to load series details." }
@@ -248,7 +253,7 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
         item { Text("CHAPTERS", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text("English translations · newest first", color = Muted, fontSize = 12.sp) }
         if (!loading && error == null && chapters.isEmpty()) item { Text("No English chapters are currently listed for this series.", color = Muted, fontSize = 13.sp) }
         items(chapters, key = { it.id }) { chapter ->
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().clickable { selectedChapter = chapter }) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val number = chapter.chapterNumber?.let { "Chapter $it" } ?: "Chapter"
                     Text(listOfNotNull(number, chapter.title).joinToString(" · "), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
