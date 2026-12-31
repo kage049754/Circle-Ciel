@@ -62,6 +62,16 @@ import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalContext
+import app.circleciel.data.CircleCielDatabase
+import app.circleciel.data.SavedSeriesEntity
+import app.circleciel.data.ReadingProgressEntity
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 private val Night = Color(0xFF101116)
 private val Panel = Color(0xFF1A1C24)
 private val Accent = Color(0xFFC7A7FF)
@@ -78,6 +88,8 @@ private data class Destination(val label: String, val icon: ImageVector)
 
 @Composable
 private fun CircleCielApp() {
+    val context = LocalContext.current
+    val database = remember(context) { CircleCielDatabase.getInstance(context) }
     val destinations = listOf(
         Destination("Home", Icons.Rounded.Home),
         Destination("Browse", Icons.Rounded.Explore),
@@ -104,8 +116,8 @@ private fun CircleCielApp() {
         ) { padding ->
             when (selected) {
                 0 -> HomeScreen(padding)
-                1 -> BrowseScreen()
-                2 -> EmptyDestination("Your library", "Series you save will be collected here.")
+                1 -> BrowseScreen(database)
+                2 -> LibraryScreen(database)
                 else -> EmptyDestination("Downloads", "Your offline chapters will appear here.")
             }
         }
@@ -181,7 +193,7 @@ private fun HomeScreen(padding: PaddingValues) {
 
 
 @Composable
-private fun BrowseScreen() {
+private fun BrowseScreen(database: CircleCielDatabase) {
     val source = remember { MangaDexSource() }
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
@@ -192,7 +204,7 @@ private fun BrowseScreen() {
     var selectedSeries by remember { mutableStateOf<MangaSeries?>(null) }
 
     if (selectedSeries != null) {
-        SeriesDetailsScreen(source, selectedSeries!!, onBack = { selectedSeries = null })
+        SeriesDetailsScreen(source, selectedSeries!!, database, onBack = { selectedSeries = null })
         return
     }
     LazyColumn(modifier = Modifier.fillMaxSize().background(Night), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 24.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -226,14 +238,16 @@ private fun BrowseScreen() {
 }
 
 @Composable
-private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeries, onBack: () -> Unit) {
+private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeries, database: CircleCielDatabase, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val savedSeries by database.seriesDao().observeSavedSeries().collectAsState(initial = emptyList())
     var series by remember(initialSeries.id) { mutableStateOf(initialSeries) }
     var chapters by remember(initialSeries.id) { mutableStateOf<List<MangaChapter>>(emptyList()) }
     var loading by remember(initialSeries.id) { mutableStateOf(true) }
     var error by remember(initialSeries.id) { mutableStateOf<String?>(null) }
     var selectedChapter by remember(initialSeries.id) { mutableStateOf<MangaChapter?>(null) }
     if (selectedChapter != null) {
-        ChapterReaderScreen(source, series.title, selectedChapter!!, onBack = { selectedChapter = null })
+        ChapterReaderScreen(source, series.title, selectedChapter!!, database, onBack = { selectedChapter = null })
         return
     }
     LaunchedEffect(initialSeries.id) {
@@ -247,6 +261,29 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
             Text(series.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             if (series.description.isNotBlank()) Text(series.description, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
             Text("MANGADEX · SOURCE CREDITS RETAINED", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            val isSaved = savedSeries.any { it.seriesId == series.id }
+            Button(
+                onClick = {
+                    scope.launch {
+                        if (isSaved) {
+                            database.seriesDao().removeSeries(series.id)
+                        } else {
+                            database.seriesDao().saveSeries(
+                                SavedSeriesEntity(
+                                    seriesId = series.id,
+                                    title = series.title,
+                                    description = series.description,
+                                    coverUrl = series.coverUrl,
+                                    sourceId = series.sourceId,
+                                    addedAt = System.currentTimeMillis()
+                                )
+                            )
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (isSaved) "REMOVE FROM LIBRARY" else "ADD TO LIBRARY") }
+
         }
         if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Accent) } }
         error?.let { message -> item { Text(message, color = Color(0xFFFF8A80), fontSize = 13.sp) } }
@@ -264,16 +301,46 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
     }
 }
 @Composable
-private fun ChapterReaderScreen(source: MangaDexSource, seriesTitle: String, chapter: MangaChapter, onBack: () -> Unit) {
+private fun ChapterReaderScreen(source: MangaDexSource, seriesTitle: String, chapter: MangaChapter, database: CircleCielDatabase, onBack: () -> Unit) {
     var pages by remember(chapter.id) { mutableStateOf<List<app.circleciel.source.ChapterPage>>(emptyList()) }
     var loading by remember(chapter.id) { mutableStateOf(true) }
     var error by remember(chapter.id) { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
     LaunchedEffect(chapter.id) {
-        try { pages = source.getPages(chapter.id) }
+        try {
+            val previous = database.readingProgressDao().getProgress(chapter.id)
+            pages = source.getPages(chapter.id)
+            if (previous != null && pages.isNotEmpty()) {
+                listState.scrollToItem((previous.pageIndex + 1).coerceIn(1, pages.size))
+            }
+        }
         catch (failure: Exception) { error = failure.message ?: "Unable to load chapter pages." }
         finally { loading = false }
     }
-    LazyColumn(modifier = Modifier.fillMaxSize().background(Color.Black), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LaunchedEffect(chapter.id, pages.size) {
+        if (pages.isNotEmpty()) {
+            snapshotFlow { listState.firstVisibleItemIndex }
+                .distinctUntilChanged()
+                .debounce(700)
+                .collect { firstVisibleItem ->
+                    val pageIndex = (firstVisibleItem - 1).coerceIn(0, pages.lastIndex)
+                    database.readingProgressDao().saveProgress(
+                        ReadingProgressEntity(
+                            chapterId = chapter.id,
+                            seriesId = "",
+                            seriesTitle = seriesTitle,
+                            chapterNumber = chapter.chapterNumber,
+                            chapterTitle = chapter.title,
+                            scanlationGroup = chapter.scanlationGroup,
+                            pageIndex = pageIndex,
+                            pageCount = pages.size,
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+        }
+    }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Color.Black), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 10.dp)) {
                 TextButton(onClick = onBack) { Text("‹  BACK TO CHAPTERS", color = Accent, fontWeight = FontWeight.Bold) }
@@ -289,6 +356,39 @@ private fun ChapterReaderScreen(source: MangaDexSource, seriesTitle: String, cha
         }
     }
 }
+
+@Composable
+private fun LibraryScreen(database: CircleCielDatabase) {
+    val savedSeries by database.seriesDao().observeSavedSeries().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(Night),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 24.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("YOUR LIBRARY", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("Saved stories.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("${savedSeries.size} saved series", color = Muted, fontSize = 13.sp)
+        }
+        if (savedSeries.isEmpty()) item {
+            Text("Your library is empty. Open Browse and save a series to keep it here.", color = Muted, fontSize = 14.sp)
+        }
+        items(savedSeries, key = { it.seriesId }) { series ->
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(series.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    if (series.description.isNotBlank()) Text(series.description.take(180), color = Muted, fontSize = 12.sp)
+                    Text(series.sourceId.uppercase(), color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { scope.launch { database.seriesDao().removeSeries(series.seriesId) } }) {
+                        Text("REMOVE", color = Muted)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun EmptyDestination(title: String, description: String) {
     Box(Modifier.fillMaxSize().background(Night), contentAlignment = Alignment.Center) {
