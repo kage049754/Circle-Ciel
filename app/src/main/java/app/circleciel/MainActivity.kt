@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.circleciel.data.CircleCielDatabase
 import app.circleciel.data.SavedSeriesEntity
 import app.circleciel.data.ReadingProgressEntity
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 
