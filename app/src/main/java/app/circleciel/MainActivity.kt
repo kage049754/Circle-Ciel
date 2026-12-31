@@ -247,7 +247,7 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
     var error by remember(initialSeries.id) { mutableStateOf<String?>(null) }
     var selectedChapter by remember(initialSeries.id) { mutableStateOf<MangaChapter?>(null) }
     if (selectedChapter != null) {
-        ChapterReaderScreen(source, series.title, selectedChapter!!, database, onBack = { selectedChapter = null })
+        ChapterReaderScreen(source, series.id, series.title, selectedChapter!!, database, onBack = { selectedChapter = null })
         return
     }
     LaunchedEffect(initialSeries.id) {
@@ -301,7 +301,7 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
     }
 }
 @Composable
-private fun ChapterReaderScreen(source: MangaDexSource, seriesTitle: String, chapter: MangaChapter, database: CircleCielDatabase, onBack: () -> Unit) {
+private fun ChapterReaderScreen(source: MangaDexSource, seriesId: String, seriesTitle: String, chapter: MangaChapter, database: CircleCielDatabase, onBack: () -> Unit) {
     var pages by remember(chapter.id) { mutableStateOf<List<app.circleciel.source.ChapterPage>>(emptyList()) }
     var loading by remember(chapter.id) { mutableStateOf(true) }
     var error by remember(chapter.id) { mutableStateOf<String?>(null) }
@@ -327,7 +327,7 @@ private fun ChapterReaderScreen(source: MangaDexSource, seriesTitle: String, cha
                     database.readingProgressDao().saveProgress(
                         ReadingProgressEntity(
                             chapterId = chapter.id,
-                            seriesId = "",
+                            seriesId = seriesId,
                             seriesTitle = seriesTitle,
                             chapterNumber = chapter.chapterNumber,
                             chapterTitle = chapter.title,
