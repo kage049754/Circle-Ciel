@@ -46,7 +46,10 @@ object DownloadScheduler {
     suspend fun remove(context: Context, chapterId: String) {
         WorkManager.getInstance(context).cancelUniqueWork(workName(chapterId)).await()
         val dao = CircleCielDatabase.getInstance(context).downloadDao()
-        dao.getPages(chapterId).forEach { it.localPath?.let { path -> java.io.File(path).delete() } }
+        dao.getPages(chapterId).forEach { page ->
+            page.localPath?.let { path -> DownloadStorage.deleteManagedFile(context.filesDir, path) }
+        }
+        DownloadStorage.chapterDirectory(context.filesDir, chapterId).deleteRecursively()
         dao.deletePages(chapterId)
         dao.deleteDownload(chapterId)
     }
