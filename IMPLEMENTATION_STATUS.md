@@ -4,7 +4,7 @@
 - Repository: kage049754/Circle-Ciel
 - Main branch baseline: P0 and P1 are merged; P2 local library and reading progress are merged in PR #3 at 5a19d939af0daef283a4482358bef4bbcd182231.
 - Active branch: cc/p2-download-queue, PR #4: https://github.com/kage049754/Circle-Ciel/pull/4.
-- Latest PR head: beb739b10007239e2589b3a3dcb02f606752cce1.
+- Latest PR head: 0a27b6fc23ec00c3105b26bfbd8f648df2c5c498.
 - P0: Android scaffold and CI verified. Gradle wrapper launcher scripts/JAR remain outstanding; CI currently installs pinned Gradle 8.13 directly.
 - P1: MangaDex safe-rated search, series details, English chapter feed with scanlation-group credits, page resolver, vertical reader, and Room reading progress are merged.
 - P2 implementation: Room-backed download/page records and v1-to-v2 migration; WorkManager unique jobs, connected-network constraint and exponential retry; pause/resume/retry/remove UI; one-page-at-a-time streaming to app-private storage; completed-download reader resolution.
@@ -42,3 +42,15 @@ Complete P2 download/offline reliability:
 
 ## Exact resume point
 Poll the new CI run for head beb739b10007239e2589b3a3dcb02f606752cce1. Inspect job logs; the previous unresolved DownloadStorage/context compile failure is fixed in that commit. If latest CI passes, inspect its APK artifact and continue P2 runtime tests and storage management. Physical-device verification remains outstanding and must not be claimed.
+
+
+## Latest CC session — 2027-01-01
+- Re-inspected the complete GODHOOD_MODE.md, CC_MODE.md, ARCHITECTURE.md, ROADMAP.md, IMPLEMENTATION_STATUS.md, and Android CI workflow before editing.
+- Confirmed run 53133611739 / job 164535417372 passed unit tests, lint, assembleDebug, APK package verification, and artifact upload on prior head efa7ab93eae520aa143c21ef45d4fe1ff85f6355. Artifact 18399836306 is 19,208,366 bytes; archive SHA-256 is 912b08cd73cdc8ba206043d79417913e148c832fd3503f5b32e9bb695df8ee30. CI package metadata: app.circleciel, versionCode 1, versionName 0.1.0, compileSdk 36.
+- Further code review found a cancellation/cleanup race: WorkManager cancel operation completion does not itself prove a running worker has exited. DownloadScheduler now waits for all unique-work records to reach a terminal state before marking pause or deleting download records/files.
+- DownloadStorage now canonicalizes the offline root and hashed chapter directory before recursive cleanup; it refuses to delete a directory whose canonical parent is not exactly the offline root.
+- Added tests for chapter directory cleanup and symlink escape prevention.
+- Commits: ba345612b1e02668a0f0ca760c74297bd96e3bee (worker termination wait); c82bb3f8fb681c084dbd152853a2e9e8015feb95 (canonical directory cleanup); 0a27b6fc23ec00c3105b26bfbd8f648df2c5c498 (cleanup tests).
+- Latest-head CI run 53134134227 is queued for head 0a27b6fc23ec00c3105b26bfbd8f648df2c5c498. Its result has not yet been observed; do not count the new cancellation/storage changes as verified until this run passes.
+- Device install/launch, process-kill recovery, and airplane-mode tests remain unverified because no physical Android runtime is connected to this session.
+- Next after latest-head CI: inspect logs/artifact, fix any failures, then continue P2 tests for worker lifecycle, persisted partial pages, stale/missing local files, network-loss retry, and offline resolver integrity.
