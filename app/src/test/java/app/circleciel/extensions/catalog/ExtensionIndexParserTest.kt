@@ -57,6 +57,32 @@ class ExtensionIndexParserTest {
     }
 
     @Test
+    fun parsesProtobufExtensionListPayload() {
+        val list = validIndex().extensionList
+        val result = ExtensionIndexParser.parseExtensionList(list.toByteArray())
+
+        assertEquals("com.example.reader.source", result.single().packageName)
+    }
+
+    @Test
+    fun parsesJsonExtensionListPayload() {
+        val json = org.json.JSONObject(jsonIndex()).getJSONObject("extensionList").toString()
+        val result = ExtensionIndexParser.parseExtensionList(json.toByteArray())
+
+        assertEquals("com.example.json.source", result.single().packageName)
+    }
+
+    @Test
+    fun acceptsGzipCompressedExtensionListPayload() {
+        val list = validIndex().extensionList.toByteArray()
+        val compressed = ByteArrayOutputStream().also { output ->
+            GZIPOutputStream(output).use { it.write(list) }
+        }.toByteArray()
+
+        assertEquals("com.example.reader.source", ExtensionIndexParser.parseExtensionList(compressed).single().packageName)
+    }
+
+    @Test
     fun acceptsGzipCompressedIndex() {
         val raw = validIndex().toByteArray()
         val compressed = ByteArrayOutputStream().also { output ->

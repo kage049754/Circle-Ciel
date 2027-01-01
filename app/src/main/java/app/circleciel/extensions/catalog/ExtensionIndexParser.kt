@@ -66,20 +66,7 @@ object ExtensionIndexParser {
         if (!index.hasExtensionList() && extensionListUrl == null) {
             throw ExtensionIndexException("The index contains neither an extension list nor an extension-list URL.")
         }
-        if (rawExtensions.size > MAX_EXTENSIONS) {
-            throw ExtensionIndexException("The extension index exceeds the $MAX_EXTENSIONS entry limit.")
-        }
-
-        val entries = rawExtensions.mapIndexed { position, extension ->
-            parseExtension(extension, position)
-        }
-        if (entries.sumOf { it.sources.size } > MAX_TOTAL_SOURCES) {
-            throw ExtensionIndexException("The extension index exceeds the total source-count limit.")
-        }
-        val duplicatePackage = entries.groupingBy { it.packageName }.eachCount().entries.firstOrNull { it.value > 1 }
-        if (duplicatePackage != null) {
-            throw ExtensionIndexException("Duplicate extension package identifier: ${duplicatePackage.key}")
-        }
+        val entries = validateExtensions(rawExtensions)
 
         return ExtensionStoreIndex(
             name = name,
@@ -91,6 +78,54 @@ object ExtensionIndexParser {
             extensions = entries,
             extensionListUrl = extensionListUrl
         )
+    }
+
+    @Throws(ExtensionIndexException::class)
+    fun parseExtensionList(input: ByteArray): List<ExtensionCatalogEntry> {
+        if (input.isEmpty()) throw ExtensionIndexException("The extension list is empty.")
+        val payload = decodePayload(input)
+        val rawExtensions = try {
+            val jsonText = String(payload, Charsets.UTF_8).removePrefix("\uFEFF").trimStart()
+            if (jsonText.startsWith("{")) {
+                val root = JSONObject(jsonText)
+                val array = jsonArray(root, "extensions")
+                    ?: throw ExtensionIndexException("The extension-list JSON must contain an extensions array.")
+                if (array.length() > MAX_EXTENSIONS) {
+                    throw ExtensionIndexException("The extension list exceeds the $MAX_EXTENSIONS entry limit.")
+                }
+                (0 until array.length()).map { position ->
+                    val item = array.optJSONObject(position)
+                        ?: throw ExtensionIndexException("Extension #${position + 1} must be an object.")
+                    parseJsonExtension(item)
+                }
+            } else {
+                app.circleciel.extensions.proto.ExtensionList.parseFrom(payload).extensionsList
+            }
+        } catch (failure: ExtensionIndexException) {
+            throw failure
+        } catch (failure: InvalidProtocolBufferException) {
+            throw ExtensionIndexException("The extension list is not valid Tachiyomix protobuf.", failure)
+        } catch (failure: JSONException) {
+            throw ExtensionIndexException("The extension list is not valid Tachiyomix JSON.", failure)
+        }
+        return validateExtensions(rawExtensions)
+    }
+
+    private fun validateExtensions(
+        rawExtensions: List<app.circleciel.extensions.proto.Extension>
+    ): List<ExtensionCatalogEntry> {
+        if (rawExtensions.size > MAX_EXTENSIONS) {
+            throw ExtensionIndexException("The extension list exceeds the $MAX_EXTENSIONS entry limit.")
+        }
+        val entries = rawExtensions.mapIndexed { position, extension -> parseExtension(extension, position) }
+        if (entries.sumOf { it.sources.size } > MAX_TOTAL_SOURCES) {
+            throw ExtensionIndexException("The extension list exceeds the total source-count limit.")
+        }
+        val duplicatePackage = entries.groupingBy { it.packageName }.eachCount().entries.firstOrNull { it.value > 1 }
+        if (duplicatePackage != null) {
+            throw ExtensionIndexException("Duplicate extension package identifier: ${duplicatePackage.key}")
+        }
+        return entries
     }
 
     private fun parseJsonIndex(jsonText: String): Index {
@@ -122,6 +157,9 @@ object ExtensionIndexParser {
                 ?: throw ExtensionIndexException("The extensionList field must be an object.")
             val extensionArray = jsonArray(listObject, "extensions")
                 ?: throw ExtensionIndexException("The extensionList.extensions field must be an array.")
+            if (extensionArray.length() > MAX_EXTENSIONS) {
+                throw ExtensionIndexException("The extension index exceeds the $MAX_EXTENSIONS entry limit.")
+            }
             val listBuilder = app.circleciel.extensions.proto.ExtensionList.newBuilder()
             for (position in 0 until extensionArray.length()) {
                 val extensionObject = extensionArray.optJSONObject(position)

@@ -86,7 +86,18 @@ class ExtensionStoreFetcher(
 
     private fun fetchBlocking(indexUrl: String): FetchedExtensionIndex {
         val requestedUrl = ExtensionStoreSecurity.normalizeIndexUrl(indexUrl)
-        var currentUrl = requestedUrl
+        val indexDocument = downloadBoundedDocument(requestedUrl)
+        var index = ExtensionIndexParser.parse(indexDocument.bytes)
+        if (index.extensionListUrl != null) {
+            val listUrl = ExtensionStoreSecurity.normalizeIndexUrl(index.extensionListUrl)
+            val listDocument = downloadBoundedDocument(listUrl)
+            index = index.copy(extensions = ExtensionIndexParser.parseExtensionList(listDocument.bytes))
+        }
+        return FetchedExtensionIndex(requestedUrl, indexDocument.resolvedUrl, index)
+    }
+
+    private fun downloadBoundedDocument(startUrl: String): DownloadedDocument {
+        var currentUrl = ExtensionStoreSecurity.normalizeIndexUrl(startUrl)
         val visited = mutableSetOf<String>()
 
         repeat(MAX_REDIRECTS + 1) { redirectNumber ->
@@ -125,8 +136,7 @@ class ExtensionStoreFetcher(
                         throw IOException("The extension store response exceeds the size limit.")
                     }
                     val bytes = connection.inputStream.use { readBounded(it, maxResponseBytes) }
-                    val index = ExtensionIndexParser.parse(bytes)
-                    return FetchedExtensionIndex(requestedUrl, currentUrl, index)
+                    return DownloadedDocument(currentUrl, bytes)
                 }
             } finally {
                 connection.disconnect()
@@ -134,6 +144,8 @@ class ExtensionStoreFetcher(
         }
         throw IOException("The extension store redirect limit was exceeded.")
     }
+
+    private data class DownloadedDocument(val resolvedUrl: String, val bytes: ByteArray)
 
     private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
         val output = ByteArrayOutputStream()
