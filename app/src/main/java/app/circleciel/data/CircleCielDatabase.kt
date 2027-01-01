@@ -102,6 +102,8 @@ interface DownloadDao {
     suspend fun markPageDownloaded(pageId: Long, path: String)
     @Query("UPDATE chapter_downloads SET status = :status, updatedAt = :updatedAt WHERE chapterId = :chapterId")
     suspend fun updateStatus(chapterId: String, status: String, updatedAt: Long = System.currentTimeMillis())
+    @Query("UPDATE chapter_downloads SET status = :status, updatedAt = :updatedAt WHERE chapterId = :chapterId AND status = :expectedStatus")
+    suspend fun updateStatusIfCurrent(chapterId: String, expectedStatus: String, status: String, updatedAt: Long = System.currentTimeMillis())
     @Query("UPDATE chapter_downloads SET downloadedPages = :count, updatedAt = :updatedAt WHERE chapterId = :chapterId")
     suspend fun updateProgress(chapterId: String, count: Int, updatedAt: Long = System.currentTimeMillis())
     @Query("DELETE FROM download_pages WHERE chapterId = :chapterId")
