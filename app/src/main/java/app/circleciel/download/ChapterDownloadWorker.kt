@@ -95,6 +95,7 @@ class ChapterDownloadWorker(
                             while (true) {
                                 if (isStopped) {
                                     temporary.delete()
+                                    dao.updateStatusIfCurrent(chapterId, STATUS_DOWNLOADING, STATUS_QUEUED)
                                     return Result.retry()
                                 }
                                 val read = input.read(buffer)
