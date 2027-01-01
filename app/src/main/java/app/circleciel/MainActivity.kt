@@ -70,6 +70,11 @@ import androidx.compose.ui.platform.LocalContext
 import app.circleciel.data.CircleCielDatabase
 import app.circleciel.data.SavedSeriesEntity
 import app.circleciel.data.ReadingProgressEntity
+import app.circleciel.data.ChapterDownloadEntity
+import app.circleciel.data.DownloadPageEntity
+import app.circleciel.download.DownloadScheduler
+import app.circleciel.download.ChapterDownloadWorker
+import java.io.File
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -120,7 +125,7 @@ private fun CircleCielApp() {
                 0 -> HomeScreen(padding, database)
                 1 -> BrowseScreen(database)
                 2 -> LibraryScreen(database)
-                else -> EmptyDestination("Downloads", "Your offline chapters will appear here.")
+                else -> DownloadsScreen(database)
             }
         }
     }
@@ -325,6 +330,35 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
                     val number = chapter.chapterNumber?.let { "Chapter $it" } ?: "Chapter"
                     Text(listOfNotNull(number, chapter.title).joinToString(" · "), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text("Scanlation: ${chapter.scanlationGroup ?: "Group not credited in API response"}", color = Muted, fontSize = 11.sp)
+                    TextButton(onClick = {
+                        scope.launch {
+                            try {
+                                val pages = source.getPages(chapter.id)
+                                if (pages.isEmpty()) throw IllegalStateException("No pages are available to download.")
+                                val now = System.currentTimeMillis()
+                                val dao = database.downloadDao()
+                                dao.saveDownload(
+                                    ChapterDownloadEntity(
+                                        chapterId = chapter.id,
+                                        seriesId = series.id,
+                                        seriesTitle = series.title,
+                                        chapterTitle = listOfNotNull(chapter.chapterNumber?.let { "Chapter $it" }, chapter.title).joinToString(" · ").ifBlank { "Chapter" },
+                                        scanlationGroup = chapter.scanlationGroup,
+                                        status = ChapterDownloadWorker.STATUS_QUEUED,
+                                        downloadedPages = 0,
+                                        totalPages = pages.size,
+                                        createdAt = now,
+                                        updatedAt = now
+                                    )
+                                )
+                                dao.deletePages(chapter.id)
+                                dao.savePages(pages.map { DownloadPageEntity(chapterId = chapter.id, pageIndex = it.index, imageUrl = it.imageUrl) })
+                                DownloadScheduler.enqueue(context, chapter.id)
+                            } catch (failure: Exception) {
+                                error = failure.message ?: "Unable to queue this chapter."
+                            }
+                        }
+                    }) { Text("DOWNLOAD CHAPTER", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
             }
         }
