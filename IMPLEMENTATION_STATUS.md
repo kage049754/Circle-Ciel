@@ -4,7 +4,7 @@
 - Repository: kage049754/Circle-Ciel
 - Main branch baseline: P0 and P1 are merged; P2 local library and reading progress are merged in PR #3 at 5a19d939af0daef283a4482358bef4bbcd182231.
 - Active branch: cc/p2-download-queue, PR #4: https://github.com/kage049754/Circle-Ciel/pull/4.
-- Latest PR head: 0a27b6fc23ec00c3105b26bfbd8f648df2c5c498.
+- Latest PR head: 16cccae8df8e27d9e102b6612965bf7eb8a285c9.
 - P0: Android scaffold and CI verified. Gradle wrapper launcher scripts/JAR remain outstanding; CI currently installs pinned Gradle 8.13 directly.
 - P1: MangaDex safe-rated search, series details, English chapter feed with scanlation-group credits, page resolver, vertical reader, and Room reading progress are merged.
 - P2 implementation: Room-backed download/page records and v1-to-v2 migration; WorkManager unique jobs, connected-network constraint and exponential retry; pause/resume/retry/remove UI; one-page-at-a-time streaming to app-private storage; completed-download reader resolution.
@@ -54,3 +54,7 @@ Poll the new CI run for head beb739b10007239e2589b3a3dcb02f606752cce1. Inspect j
 - Latest-head CI run 53134134227 is queued for head 0a27b6fc23ec00c3105b26bfbd8f648df2c5c498. Its result has not yet been observed; do not count the new cancellation/storage changes as verified until this run passes.
 - Device install/launch, process-kill recovery, and airplane-mode tests remain unverified because no physical Android runtime is connected to this session.
 - Next after latest-head CI: inspect logs/artifact, fix any failures, then continue P2 tests for worker lifecycle, persisted partial pages, stale/missing local files, network-loss retry, and offline resolver integrity.
+
+- Follow-up lifecycle review found that network-constraint stops could leave the Room status stuck at DOWNLOADING. ChapterDownloadWorker now runs blocking HTTP/file work on Dispatchers.IO and conditionally returns DOWNLOADING to QUEUED when WorkManager stops it, including during a page stream. Explicit pause/remove still apply their final state after the worker reaches a terminal state.
+- Follow-up commits: 32e77a1ac6b133ff507101674f08d6e957dbdbb8 (IO dispatcher and cancellation recovery); 8a8b5efd692c3c04e99f116979154732bec4e7d5 (conditional DAO transition); 16cccae8df8e27d9e102b6612965bf7eb8a285c9 (stopped-stream state correction).
+- CI runs 53134134227 and 53134165881 were still in progress at the last check; run 53134252692 was in progress on the DAO update. A run for latest head 16cccae8df8e27d9e102b6612965bf7eb8a285c9 has not yet been observed. Do not treat these changes as validated until a latest-head run passes.
