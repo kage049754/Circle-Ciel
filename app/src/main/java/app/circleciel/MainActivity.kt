@@ -379,13 +379,19 @@ private fun ChapterReaderScreen(source: MangaDexSource, seriesId: String, series
         try {
             val previous = database.readingProgressDao().getProgress(chapter.id)
             val savedDownload = database.downloadDao().getDownload(chapter.id)
-            val savedPages = if (savedDownload?.status == ChapterDownloadWorker.STATUS_COMPLETED) database.downloadDao().getPages(chapter.id) else emptyList()
-            val availableLocalPages = savedPages.filter {
-                it.localPath?.let { path -> DownloadStorage.isManagedFile(context.filesDir, File(path)) } == true
-            }.associate { it.pageIndex to it.localPath!! }
-            if (availableLocalPages.size == savedDownload?.totalPages && availableLocalPages.isNotEmpty()) {
-                localPagePaths = availableLocalPages
-                pages = savedPages.sortedBy { it.pageIndex }.map { app.circleciel.source.ChapterPage(it.pageIndex, it.imageUrl, source.id) }
+            if (savedDownload?.status == ChapterDownloadWorker.STATUS_COMPLETED) {
+                val savedPages = database.downloadDao().getPages(chapter.id)
+                val availableLocalPages = savedPages.filter {
+                    it.localPath?.let { path -> DownloadStorage.isManagedFile(context.filesDir, File(path)) } == true
+                }.associate { it.pageIndex to it.localPath!! }
+                val expectedIndices = (0 until savedDownload.totalPages).toSet()
+                if (savedPages.size == savedDownload.totalPages && availableLocalPages.keys == expectedIndices) {
+                    localPagePaths = availableLocalPages
+                    pages = savedPages.sortedBy { it.pageIndex }
+                        .map { app.circleciel.source.ChapterPage(it.pageIndex, it.imageUrl, source.id) }
+                } else {
+                    error = "This offline download is incomplete or has missing files. Reconnect and download the chapter again."
+                }
             } else {
                 pages = source.getPages(chapter.id)
             }
@@ -454,7 +460,13 @@ private fun LibraryScreen(database: CircleCielDatabase) {
             Text("Your library is empty. Open Browse and save a series to keep it here.", color = Muted, fontSize = 14.sp)
         }
         items(savedSeries, key = { it.seriesId }) { series ->
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().clickable(enabled = download.status == ChapterDownloadWorker.STATUS_COMPLETED) {
+                    selectedDownload = download
+                }
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(series.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     if (series.description.isNotBlank()) Text(series.description.take(180), color = Muted, fontSize = 12.sp)
@@ -474,6 +486,19 @@ private fun DownloadsScreen(database: CircleCielDatabase) {
     val context = LocalContext.current
     val downloads by database.downloadDao().observeDownloads().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    var selectedDownload by remember { mutableStateOf<ChapterDownloadEntity?>(null) }
+    if (selectedDownload != null) {
+        val download = selectedDownload!!
+        ChapterReaderScreen(
+            MangaDexSource(),
+            download.seriesId,
+            download.seriesTitle,
+            MangaChapter(download.chapterId, null, download.chapterTitle, "en", download.scanlationGroup, "", "mangadex"),
+            database,
+            onBack = { selectedDownload = null }
+        )
+        return
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(Night),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 24.dp, bottom = 28.dp),
@@ -506,7 +531,7 @@ private fun DownloadsScreen(database: CircleCielDatabase) {
                             ChapterDownloadWorker.STATUS_QUEUED, ChapterDownloadWorker.STATUS_DOWNLOADING -> TextButton(onClick = { scope.launch { DownloadScheduler.pause(context, download.chapterId) } }) { Text("PAUSE") }
                             ChapterDownloadWorker.STATUS_PAUSED -> TextButton(onClick = { scope.launch { DownloadScheduler.resume(context, download.chapterId) } }) { Text("RESUME") }
                             ChapterDownloadWorker.STATUS_FAILED -> TextButton(onClick = { scope.launch { DownloadScheduler.retry(context, download.chapterId) } }) { Text("RETRY") }
-                            ChapterDownloadWorker.STATUS_COMPLETED -> Text("AVAILABLE OFFLINE", color = Accent, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
+                            ChapterDownloadWorker.STATUS_COMPLETED -> TextButton(onClick = { selectedDownload = download }) { Text("READ OFFLINE", color = Accent) }
                         }
                         TextButton(onClick = { scope.launch { DownloadScheduler.remove(context, download.chapterId) } }) { Text("REMOVE", color = Muted) }
                     }
