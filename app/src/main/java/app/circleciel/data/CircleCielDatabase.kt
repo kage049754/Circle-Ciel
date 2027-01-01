@@ -96,6 +96,8 @@ interface DownloadDao {
     suspend fun savePages(pages: List<DownloadPageEntity>)
     @Query("SELECT * FROM download_pages WHERE chapterId = :chapterId ORDER BY pageIndex")
     suspend fun getPages(chapterId: String): List<DownloadPageEntity>
+    @Query("UPDATE download_pages SET imageUrl = :imageUrl WHERE id = :pageId")
+    suspend fun updatePageUrl(pageId: Long, imageUrl: String)
     @Query("UPDATE download_pages SET downloaded = 1, localPath = :path WHERE id = :pageId")
     suspend fun markPageDownloaded(pageId: Long, path: String)
     @Query("UPDATE chapter_downloads SET status = :status, updatedAt = :updatedAt WHERE chapterId = :chapterId")
