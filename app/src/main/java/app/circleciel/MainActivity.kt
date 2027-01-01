@@ -283,6 +283,7 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
     var loading by remember(initialSeries.id) { mutableStateOf(true) }
     var error by remember(initialSeries.id) { mutableStateOf<String?>(null) }
     var selectedChapter by remember(initialSeries.id) { mutableStateOf<MangaChapter?>(null) }
+    var queueingChapterId by remember(initialSeries.id) { mutableStateOf<String?>(null) }
     if (selectedChapter != null) {
         ChapterReaderScreen(source, series.id, series.title, selectedChapter!!, database, onBack = { selectedChapter = null })
         return
@@ -332,35 +333,54 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
                     val number = chapter.chapterNumber?.let { "Chapter $it" } ?: "Chapter"
                     Text(listOfNotNull(number, chapter.title).joinToString(" · "), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text("Scanlation: ${chapter.scanlationGroup ?: "Group not credited in API response"}", color = Muted, fontSize = 11.sp)
-                    TextButton(onClick = {
-                        scope.launch {
-                            try {
-                                val pages = source.getPages(chapter.id)
-                                if (pages.isEmpty()) throw IllegalStateException("No pages are available to download.")
-                                val now = System.currentTimeMillis()
-                                val dao = database.downloadDao()
-                                dao.saveDownload(
-                                    ChapterDownloadEntity(
-                                        chapterId = chapter.id,
-                                        seriesId = series.id,
-                                        seriesTitle = series.title,
-                                        chapterTitle = listOfNotNull(chapter.chapterNumber?.let { "Chapter $it" }, chapter.title).joinToString(" · ").ifBlank { "Chapter" },
-                                        scanlationGroup = chapter.scanlationGroup,
-                                        status = ChapterDownloadWorker.STATUS_QUEUED,
-                                        downloadedPages = 0,
-                                        totalPages = pages.size,
-                                        createdAt = now,
-                                        updatedAt = now
+                    TextButton(
+                        enabled = queueingChapterId != chapter.id,
+                        onClick = {
+                            scope.launch {
+                                if (queueingChapterId == chapter.id) return@launch
+                                queueingChapterId = chapter.id
+                                try {
+                                    val dao = database.downloadDao()
+                                    val existing = dao.getDownload(chapter.id)
+                                    if (existing?.status in setOf(
+                                            ChapterDownloadWorker.STATUS_QUEUED,
+                                            ChapterDownloadWorker.STATUS_DOWNLOADING,
+                                            ChapterDownloadWorker.STATUS_PAUSED
+                                        )
+                                    ) {
+                                        throw IllegalStateException("This chapter is already in your downloads.")
+                                    }
+                                    val pages = source.getPages(chapter.id)
+                                    if (pages.isEmpty()) throw IllegalStateException("No pages are available to download.")
+                                    // Fetch fresh page metadata before replacing an older failed/completed
+                                    // download, so a source error never destroys a usable offline copy.
+                                    if (existing != null) DownloadScheduler.remove(context, chapter.id)
+                                    val now = System.currentTimeMillis()
+                                    dao.saveDownload(
+                                        ChapterDownloadEntity(
+                                            chapterId = chapter.id,
+                                            seriesId = series.id,
+                                            seriesTitle = series.title,
+                                            chapterTitle = listOfNotNull(chapter.chapterNumber?.let { "Chapter $it" }, chapter.title).joinToString(" · ").ifBlank { "Chapter" },
+                                            scanlationGroup = chapter.scanlationGroup,
+                                            status = ChapterDownloadWorker.STATUS_QUEUED,
+                                            downloadedPages = 0,
+                                            totalPages = pages.size,
+                                            createdAt = now,
+                                            updatedAt = now
+                                        )
                                     )
-                                )
-                                dao.deletePages(chapter.id)
-                                dao.savePages(pages.map { DownloadPageEntity(chapterId = chapter.id, pageIndex = it.index, imageUrl = it.imageUrl) })
-                                DownloadScheduler.enqueue(context, chapter.id)
-                            } catch (failure: Exception) {
-                                error = failure.message ?: "Unable to queue this chapter."
+                                    dao.deletePages(chapter.id)
+                                    dao.savePages(pages.map { DownloadPageEntity(chapterId = chapter.id, pageIndex = it.index, imageUrl = it.imageUrl) })
+                                    DownloadScheduler.enqueue(context, chapter.id)
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "Unable to queue this chapter."
+                                } finally {
+                                    queueingChapterId = null
+                                }
                             }
                         }
-                    }) { Text("DOWNLOAD CHAPTER", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text(if (queueingChapterId == chapter.id) "QUEUEING…" else "DOWNLOAD CHAPTER", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
             }
         }
