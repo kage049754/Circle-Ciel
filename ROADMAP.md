@@ -20,7 +20,7 @@ Deliver working vertical slices. Prioritize a usable reader over broad feature c
 
 ## P2 — Library and offline
 - [x] Add/remove series and local library persistence. Categories, sorting, filters, unread state remain.
-- [ ] Durable WorkManager download queue with pause/resume/retry and bounded concurrency (implementation under CI validation).
+- [ ] Durable WorkManager download queue with pause/resume/retry and bounded concurrency (implementation under CI validation; initial CI failed on two Kotlin compile errors, fixed in 78677c0, rerun pending).
 - [ ] Offline chapter resolver and storage management (implementation under CI validation).
 - [ ] Resilience to process death and network loss.
 **Exit:** downloaded chapters work in airplane mode; library/progress survive restart.
