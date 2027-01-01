@@ -2,15 +2,20 @@
 
 ## Current state
 - Repository: kage049754/Circle-Ciel
-- Latest merged P2 library/progress implementation: 5a19d939af0daef283a4482358bef4bbcd182231 (PR #3).
-- P0: Android scaffold and CI verified; Gradle wrapper launcher scripts/JAR remain outstanding.
-- P1: MangaDex safe-rated search, series details, English chapter feed with group credits, at-home page resolver, and vertical reader are merged.
-- P2 merged: Room local library and reading progress; CI run 53029947760 / job 164203625879 passed all steps; artifact 18356182823 uploaded (18,872,049 bytes).
-- P2 active: durable WorkManager download queue, pause/resume/retry, persisted page metadata, private app-internal chapter files, and completed-download offline reader resolution. Branch: cc/p2-download-queue. PR #4 CI run 53126738509 / job 164513935000 failed at Kotlin compilation. Logs identified missing DownloadsScreen and missing Compose context in SeriesDetailsScreen. Fixed both in commit 78677c05858452104fd3e0ac3cc210aadb179f16. Follow-up run 53127442465 / job 164516149313 failed in unit-test compilation: cached ChapterPage construction omitted sourceId. Corrected in commit 85c2f9432bc526db083fc2eed3af9aa075d43682; rerun not yet visible.
-- Toolchain: AGP 8.13.2, Kotlin 2.2.21, Gradle 8.13, JDK 17, compile/target SDK 36, min SDK 23; Room 2.8.5/KSP2 2.3.16.
-- WorkManager pinned to 2.11.2 to retain minSdk 23 compatibility; WorkManager 2.12.0 raises minSdk to 24.
-- Android CI concurrency cancellation is disabled so active runs are not cancelled by newer pushes.
-- IRISORA, OCR, translation, image text removal: explicitly excluded.
+- Main branch baseline: P0 and P1 are merged; P2 local library and reading progress are merged in PR #3 at 5a19d939af0daef283a4482358bef4bbcd182231.
+- Active branch: cc/p2-download-queue, PR #4: https://github.com/kage049754/Circle-Ciel/pull/4.
+- Latest PR head: 3fee5ee2d90ad7872c5139082479d28607efe436.
+- P0: Android scaffold and CI verified. Gradle wrapper launcher scripts/JAR remain outstanding; CI currently installs pinned Gradle 8.13 directly.
+- P1: MangaDex safe-rated search, series details, English chapter feed with scanlation-group credits, page resolver, vertical reader, and Room reading progress are merged.
+- P2 implementation: Room-backed download/page records and v1-to-v2 migration; WorkManager unique jobs, connected-network constraint and exponential retry; pause/resume/retry/remove UI; one-page-at-a-time streaming to app-private storage; completed-download reader resolution.
+- P2 storage hardening in commits 5e1d3b7, 5269e8d, b8da4db, dac1779, and 3fee5ee: SHA-256 chapter directories prevent sanitized-ID collisions; stored paths are canonicalized and constrained to the app-private offline directory before rendering or deletion; non-HTTP(S) page URLs are rejected; unit tests cover stable unique directories and safe cleanup.
+- CI run 53127845827 / job 164517414596 passed on prior PR head 98812cc66f55174aa520580c86b59ae0a47998f7. Unit tests, Android lint, debug APK assembly, package verification, and artifact upload all passed. Artifact 18397391594, 19,202,600 bytes, SHA-256 zip digest 15af93dbf60c1d0dd8a950b63b38979e3f24f0fc749df71ac6153ebd58c3.
+- Latest code validation: run 53133414680 / job 164534795931 was in progress at last inspection; run 53133424434 / job 164534826484 was queued for latest head 3fee5ee2d90ad7872c5139082479d28607efe436. Do not treat the storage-hardening commits as verified until the latest-head run passes.
+- Earlier failures were real and fixed: run 53126738509 / job 164513935000 failed because DownloadsScreen and Compose context were missing; commit 78677c0 fixed them. Run 53127442465 / job 164516149313 failed because a ChapterPage test constructor omitted sourceId; commit 85c2f94 fixed it.
+- Toolchain: AGP 8.13.2, Kotlin 2.2.21, Gradle 8.13, JDK 17, compile/target SDK 36, min SDK 23; Room 2.8.5/KSP 2.3.16.
+- WorkManager 2.11.2 is pinned to retain minSdk 23 compatibility.
+- Android CI concurrency cancellation is disabled.
+- IRISORA, OCR, translation, image text removal, and translation services are explicitly excluded.
 
 ## Verified milestones
 | Milestone | State | Evidence |
@@ -18,20 +23,22 @@
 | Android scaffold, unit tests, lint, debug APK | Passed | Main CI run 53028595147 |
 | MangaDex browse, details, chapter feed, page resolver, vertical reader | Merged and CI passed | Main CI run 53029633176; artifact 18357056595 |
 | Local library and reading progress | Merged and CI passed | PR #3 run 53029947760 / job 164203625879; artifact 18356182823 |
-| Physical-device install/launch and restart test | Not tested | Requires Android device |
-| Durable download queue and offline reader | Implementation in progress | Runs 53126738509 and 53127442465 failed on compile errors; fixes committed as 78677c0 and 85c2f94; next CI run pending |
+| Download queue and offline reader initial implementation | CI passed on earlier PR head | Run 53127845827 / job 164517414596; artifact 18397391594 |
+| Download storage hardening and safety tests | Awaiting latest-head CI | Runs 53133414680 (in progress at last check) and 53133424434 (queued at last check) |
+| Physical-device install/launch, restart, and airplane-mode tests | Not tested | Requires Android device/runtime evidence |
 
 ## MangaDex integration constraints
-Use the public read-only MangaDex API with safe-rated search. Chapter listings default to English and retain scanlation-group credit. Honor attribution and removal requests. MangaDex-powered apps cannot use ads or paid services. At-home URLs are temporary and are requested afresh when a chapter is opened or queued.
+Use the public read-only MangaDex API with safe-rated search. Chapter listings default to English and retain scanlation-group credit. Honor attribution and removal requests. MangaDex-powered apps cannot use ads or paid services. At-home page URLs are temporary and are fetched when a chapter is opened or queued.
 
 ## Active task
-Finish and validate durable chapter downloads:
-- Queue metadata and page URLs survive process death.
-- WorkManager uses connected-network constraints, unique work, exponential retry, and bounded one-page-at-a-time memory use.
-- Pause, resume, retry, remove, and progress are visible in Downloads.
-- Completed pages are stored inside app-private files; a fully downloaded chapter resolves from local files without network access.
-- Preserve existing Room v1 data through the 1-to-2 migration.
-- CI must pass tests, lint, APK assembly, package verification, and artifact upload.
+Complete P2 download/offline reliability:
+- Validate latest-head CI after storage hardening.
+- Add/verify a low-end-device concurrency cap for downloads.
+- Verify pause/resume/retry/remove transitions and recovery after process death/network loss.
+- Ensure expired MangaDex at-home URLs can be refreshed when a queued download resumes.
+- Verify fully downloaded chapters resolve without network access.
+- Preserve existing Room v1 data through migration.
+- Test airplane mode and app restart on a physical Android device when available.
 
 ## Exact resume point
-Branch cc/p2-download-queue. Latest implementation commits include 4e491abfea4842ffc2032f6372d7cf044b7681c1, c9a164068fe58ecc61e1fa140e4f704de31904b8, 063218a7fbd588282e13fa65e197ad890a05d0bb, 8c8d1d3394a9ac233faf58fba5d7e7e6bb4a11fe, and 8492ca4a363606cb2645ec4f13f43b63ee65772e. PR #4 is open at https://github.com/kage049754/Circle-Ciel/pull/4. Poll for the workflow run on commit 85c2f9432bc526db083fc2eed3af9aa075d43682. If no run appears, inspect workflow triggers and dispatch/retrigger through a documented route. Previous failure log: unresolved DownloadsScreen and missing context in MainActivity.kt; both corrected. A second compile error (ChapterPage sourceId omitted) was fixed in 85c2f94. Physical-device offline-mode verification remains outstanding. Physical-device offline-mode verification remains outstanding.
+Poll run 53133424434 for head 3fee5ee2d90ad7872c5139082479d28607efe436. Inspect job 164534826484 and its logs if it fails. Run 53133414680 / job 164534795931 is an earlier head and may be superseded. If latest CI passes, inspect the APK artifact and continue with download concurrency and stale MangaDex URL recovery. Physical-device verification remains outstanding and must not be claimed.
