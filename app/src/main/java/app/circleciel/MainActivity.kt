@@ -342,7 +342,7 @@ private fun SeriesDetailsScreen(source: MangaDexSource, initialSeries: MangaSeri
                                 try {
                                     val dao = database.downloadDao()
                                     val existing = dao.getDownload(chapter.id)
-                                    if (existing?.status in setOf(
+                                    if (existing != null && existing.status in setOf(
                                             ChapterDownloadWorker.STATUS_QUEUED,
                                             ChapterDownloadWorker.STATUS_DOWNLOADING,
                                             ChapterDownloadWorker.STATUS_PAUSED
