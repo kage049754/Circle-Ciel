@@ -26,7 +26,7 @@ object ExtensionIndexParser {
     private const val MAX_EXTENSIONS = 5_000
     private const val MAX_TOTAL_SOURCES = 20_000
     private const val MAX_SOURCES_PER_EXTENSION = 1_000
-    private const val MAX_MIRRORS_PER_SOURCE = 16
+    private const val MAX_MIRRORS_PER_SOURCE = 32
     private const val MAX_URL_LENGTH = 2_048
     private val packageNamePattern = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+")
     private val signingKeyPattern = Regex("[0-9a-fA-F]{64}")
@@ -250,7 +250,7 @@ object ExtensionIndexParser {
             if (source.id == 0L) throw ExtensionIndexException("$sourcePrefix has an invalid source ID.")
             val sourceName = requiredText(source.name, "$sourcePrefix name", 128)
             val language = requiredText(source.language, "$sourcePrefix language", 32)
-            val homeUrl = requireUrl(source.homeUrl, "$sourcePrefix home URL", allowHttp = true)
+            val homeUrl = requireUrl(source.homeUrl, "$sourcePrefix home URL", allowHttp = true, allowSmb = true)
             if (source.mirrorUrlsCount > MAX_MIRRORS_PER_SOURCE) {
                 throw ExtensionIndexException("$sourcePrefix has too many mirror URLs.")
             }
@@ -349,7 +349,7 @@ object ExtensionIndexParser {
         return requireUrl(clean, field, allowHttp)
     }
 
-    private fun requireUrl(value: String, field: String, allowHttp: Boolean): String {
+    private fun requireUrl(value: String, field: String, allowHttp: Boolean, allowSmb: Boolean = false): String {
         if (value.isBlank() || value.length > MAX_URL_LENGTH) {
             throw ExtensionIndexException("$field is missing or too long.")
         }
@@ -359,9 +359,9 @@ object ExtensionIndexParser {
             throw ExtensionIndexException("$field is not a valid URL.", failure)
         }
         val scheme = uri.scheme?.lowercase()
-        val allowed = if (allowHttp) setOf("https", "http") else setOf("https")
+        val allowed = buildSet { add("https"); if (allowHttp) add("http"); if (allowSmb) add("smb") }
         if (scheme !in allowed || uri.host.isNullOrBlank() || uri.rawUserInfo != null) {
-            throw ExtensionIndexException("$field must be a valid ${if (allowHttp) "HTTP(S)" else "HTTPS"} URL without embedded credentials.")
+            throw ExtensionIndexException("$field must be a valid ${when { allowSmb -> "HTTP(S)/SMB"; allowHttp -> "HTTP(S)"; else -> "HTTPS" }} URL without embedded credentials.")
         }
         return uri.toASCIIString()
     }

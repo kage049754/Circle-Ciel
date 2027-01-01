@@ -103,3 +103,7 @@ Target low-end Android phones and tablets. Bound image decode size, prefetch dis
 
 ## 12. P3 implementation boundary
 The first P3 slice is a read-only Tachiyomix store-index parser. It accepts protobuf or the protobuf JSON equivalent, with optional gzip compression, applies strict size/field/URL/package validation, and returns metadata only. It does not fetch APKs, install packages, verify APK certificates, or load code. Store-key pinning and APK signature verification are separate required gates before install can be implemented.
+
+
+### Live catalog compatibility spot-check
+A read-only inspection of the current Keiyoushi JSON index found 1,842 extensions and 2,965 sources. The catalog includes source home-page metadata using `smb://127.0.0.1` and up to 17 mirror URLs for a source. The parser therefore permits SMB only for the non-fetching `homeUrl` metadata field and allows up to 32 HTTPS/HTTP mirrors; APK, icon, store, and extension-list fetch URLs remain HTTPS-only. This was a metadata spot-check, not a download/install/runtime test.

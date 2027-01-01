@@ -89,6 +89,23 @@ class ExtensionIndexParserTest {
     }
 
     @Test
+    fun acceptsSmbSourceHomepageAndSeventeenMirrorsFromRealStoreMetadata() {
+        val result = ExtensionIndexParser.parse(
+            validIndex(homeUrl = "smb://127.0.0.1", mirrorCount = 17).toByteArray()
+        )
+
+        assertEquals("smb://127.0.0.1", result.extensions.single().sources.single().homeUrl)
+        assertEquals(17, result.extensions.single().sources.single().mirrorUrls.size)
+    }
+
+    @Test
+    fun rejectsMoreThanThirtyTwoMirrors() {
+        assertThrows(ExtensionIndexException::class.java) {
+            ExtensionIndexParser.parse(validIndex(mirrorCount = 33).toByteArray())
+        }
+    }
+
+    @Test
     fun rejectsZeroSourceId() {
         assertThrows(ExtensionIndexException::class.java) {
             ExtensionIndexParser.parse(validIndex(sourceId = 0L).toByteArray())
@@ -219,14 +236,16 @@ class ExtensionIndexParserTest {
         extensionLib: String = "1.6",
         packageName: String = "com.example.reader.source",
         apkUrl: String = "https://example.org/source.apk",
-        sourceId: Long = 42L
+        sourceId: Long = 42L,
+        homeUrl: String = "https://example.org",
+        mirrorCount: Int = 1
     ): Index {
         val source = Source.newBuilder()
             .setId(sourceId)
             .setName("Example Source")
             .setLanguage("en")
-            .setHomeUrl("https://example.org")
-            .addMirrorUrls("https://mirror.example.org")
+            .setHomeUrl(homeUrl)
+            .apply { repeat(mirrorCount) { addMirrorUrls("https://mirror$it.example.org") } }
             .build()
         val extension = ProtoExtension.newBuilder()
             .setName("Example Extension")
