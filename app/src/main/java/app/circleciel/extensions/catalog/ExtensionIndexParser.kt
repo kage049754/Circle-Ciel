@@ -21,9 +21,9 @@ object ExtensionIndexParser {
     const val MAX_COMPRESSED_INDEX_BYTES = 4 * 1024 * 1024
     const val MAX_UNCOMPRESSED_INDEX_BYTES = 16 * 1024 * 1024
     private const val MAX_EXTENSIONS = 5_000
+    private const val MAX_TOTAL_SOURCES = 20_000
     private const val MAX_SOURCES_PER_EXTENSION = 1_000
     private const val MAX_MIRRORS_PER_SOURCE = 16
-    private const val MAX_TEXT_LENGTH = 256
     private const val MAX_URL_LENGTH = 2_048
     private val packageNamePattern = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+")
     private val signingKeyPattern = Regex("[0-9a-fA-F]{64}")
@@ -64,6 +64,9 @@ object ExtensionIndexParser {
 
         val entries = rawExtensions.mapIndexed { position, extension ->
             parseExtension(extension, position)
+        }
+        if (entries.sumOf { it.sources.size } > MAX_TOTAL_SOURCES) {
+            throw ExtensionIndexException("The extension index exceeds the total source-count limit.")
         }
         val duplicatePackage = entries.groupingBy { it.packageName }.eachCount().entries.firstOrNull { it.value > 1 }
         if (duplicatePackage != null) {
@@ -106,7 +109,7 @@ object ExtensionIndexParser {
 
         val sources = extension.sourcesList.mapIndexed { sourcePosition, source ->
             val sourcePrefix = "$prefix source #${sourcePosition + 1}"
-            if (source.id <= 0) throw ExtensionIndexException("$sourcePrefix has an invalid source ID.")
+            if (source.id == 0L) throw ExtensionIndexException("$sourcePrefix has an invalid source ID.")
             val sourceName = requiredText(source.name, "$sourcePrefix name", 128)
             val language = requiredText(source.language, "$sourcePrefix language", 32)
             val homeUrl = requireUrl(source.homeUrl, "$sourcePrefix home URL", allowHttp = true)

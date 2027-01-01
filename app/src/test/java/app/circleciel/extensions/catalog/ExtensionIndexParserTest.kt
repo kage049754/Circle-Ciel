@@ -9,7 +9,6 @@ import app.circleciel.extensions.proto.Source
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,6 +52,39 @@ class ExtensionIndexParserTest {
 
         assertTrue(result.extensions.isEmpty())
         assertEquals("https://example.org/extensions.pb", result.extensionListUrl)
+    }
+
+    @Test
+    fun acceptsSignedLongSourceIds() {
+        val result = ExtensionIndexParser.parse(validIndex(sourceId = -42L).toByteArray())
+
+        assertEquals(-42L, result.extensions.single().sources.single().id)
+    }
+
+    @Test
+    fun rejectsZeroSourceId() {
+        assertThrows(ExtensionIndexException::class.java) {
+            ExtensionIndexParser.parse(validIndex(sourceId = 0L).toByteArray())
+        }
+    }
+
+    @Test
+    fun rejectsOversizedRawIndex() {
+        assertThrows(ExtensionIndexException::class.java) {
+            ExtensionIndexParser.parse(ByteArray(ExtensionIndexParser.MAX_UNCOMPRESSED_INDEX_BYTES + 1))
+        }
+    }
+
+    @Test
+    fun rejectsGzipExpansionPastLimit() {
+        val expanded = ByteArray(ExtensionIndexParser.MAX_UNCOMPRESSED_INDEX_BYTES + 1)
+        val compressed = ByteArrayOutputStream().also { output ->
+            GZIPOutputStream(output).use { it.write(expanded) }
+        }.toByteArray()
+
+        assertThrows(ExtensionIndexException::class.java) {
+            ExtensionIndexParser.parse(compressed)
+        }
     }
 
     @Test
@@ -129,10 +161,11 @@ class ExtensionIndexParserTest {
         warning: ContentWarning = ContentWarning.CONTENT_WARNING_SAFE,
         extensionLib: String = "1.6",
         packageName: String = "com.example.reader.source",
-        apkUrl: String = "https://example.org/source.apk"
+        apkUrl: String = "https://example.org/source.apk",
+        sourceId: Long = 42L
     ): Index {
         val source = Source.newBuilder()
-            .setId(42L)
+            .setId(sourceId)
             .setName("Example Source")
             .setLanguage("en")
             .setHomeUrl("https://example.org")
