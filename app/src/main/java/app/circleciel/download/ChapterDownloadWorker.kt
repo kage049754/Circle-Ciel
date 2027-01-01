@@ -8,12 +8,17 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import app.circleciel.source.MangaDexSource
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class ChapterDownloadWorker(
     appContext: Context,
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = downloadPermits.withPermit { runDownload() }
+
+    private suspend fun runDownload(): Result {
         val chapterId = inputData.getString(KEY_CHAPTER_ID) ?: return Result.failure()
         val dao = CircleCielDatabase.getInstance(applicationContext).downloadDao()
         val download = dao.getDownload(chapterId) ?: return Result.failure()
@@ -27,10 +32,25 @@ class ChapterDownloadWorker(
         }
 
         return try {
-            val pages = dao.getPages(chapterId)
-            if (pages.isEmpty()) {
+            val storedPages = dao.getPages(chapterId)
+            if (storedPages.isEmpty()) {
                 dao.updateStatus(chapterId, STATUS_FAILED)
                 return Result.failure()
+            }
+
+            // MangaDex at-home URLs are temporary. Refresh them on every worker
+            // start so queued, paused, and retried downloads do not reuse stale URLs.
+            val refreshedPages = MangaDexSource().getPages(chapterId)
+            val refreshedByIndex = refreshedPages.associateBy { it.index }
+            if (refreshedByIndex.keys != storedPages.map { it.pageIndex }.toSet()) {
+                dao.updateStatus(chapterId, STATUS_FAILED)
+                return Result.failure()
+            }
+            storedPages.forEach { page ->
+                dao.updatePageUrl(page.id, refreshedByIndex.getValue(page.pageIndex).imageUrl)
+            }
+            val pages = storedPages.map { page ->
+                page.copy(imageUrl = refreshedByIndex.getValue(page.pageIndex).imageUrl)
             }
             var completed = pages.count { it.downloaded && it.localPath?.let(::File)?.isFile == true }
             dao.updateProgress(chapterId, completed)
@@ -106,5 +126,6 @@ class ChapterDownloadWorker(
         const val STATUS_COMPLETED = "COMPLETED"
         const val STATUS_FAILED = "FAILED"
         private const val MAX_PAGE_BYTES = 30L * 1024L * 1024L
+        private val downloadPermits = Semaphore(2)
     }
 }
