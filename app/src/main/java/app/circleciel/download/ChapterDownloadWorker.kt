@@ -9,6 +9,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import app.circleciel.source.MangaDexSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -16,7 +19,9 @@ class ChapterDownloadWorker(
     appContext: Context,
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result = downloadPermits.withPermit { runDownload() }
+    override suspend fun doWork(): Result = downloadPermits.withPermit {
+        withContext(Dispatchers.IO) { runDownload() }
+    }
 
     private suspend fun runDownload(): Result {
         val chapterId = inputData.getString(KEY_CHAPTER_ID) ?: return Result.failure()
@@ -55,7 +60,10 @@ class ChapterDownloadWorker(
             var completed = pages.count { it.downloaded && it.localPath?.let(::File)?.isFile == true }
             dao.updateProgress(chapterId, completed)
             for (page in pages) {
-                if (isStopped) return Result.retry()
+                if (isStopped) {
+                    dao.updateStatusIfCurrent(chapterId, STATUS_DOWNLOADING, STATUS_QUEUED)
+                    return Result.retry()
+                }
                 val existing = page.localPath?.let(::File)
                 if (page.downloaded && existing?.isFile == true) continue
 
@@ -108,6 +116,14 @@ class ChapterDownloadWorker(
             dao.updateStatus(chapterId, STATUS_COMPLETED)
             Result.success()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // WorkManager can stop a worker when connectivity constraints change
+            // or the user pauses/removes a download. Restore a retryable UI state;
+            // pause/remove apply their final state after cancellation completes.
+            withContext(NonCancellable) {
+                runCatching {
+                    dao.updateStatusIfCurrent(chapterId, STATUS_DOWNLOADING, STATUS_QUEUED)
+                }
+            }
             throw cancelled
         } catch (failure: IOException) {
             dao.updateStatus(chapterId, STATUS_QUEUED)
