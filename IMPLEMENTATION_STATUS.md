@@ -6,7 +6,7 @@
 - P0: Android scaffold and CI verified; Gradle wrapper launcher scripts/JAR remain outstanding.
 - P1: MangaDex safe-rated search, series details, English chapter feed with group credits, at-home page resolver, and vertical reader are merged.
 - P2 merged: Room local library and reading progress; CI run 53029947760 / job 164203625879 passed all steps; artifact 18356182823 uploaded (18,872,049 bytes).
-- P2 active: durable WorkManager download queue, pause/resume/retry, persisted page metadata, private app-internal chapter files, and completed-download offline reader resolution. Branch: cc/p2-download-queue.
+- P2 active: durable WorkManager download queue, pause/resume/retry, persisted page metadata, private app-internal chapter files, and completed-download offline reader resolution. Branch: cc/p2-download-queue. PR #4 CI run 53126738509 / job 164513935000 is in progress; latest observed step is Set up Gradle.
 - Toolchain: AGP 8.13.2, Kotlin 2.2.21, Gradle 8.13, JDK 17, compile/target SDK 36, min SDK 23; Room 2.8.5/KSP2 2.3.16.
 - WorkManager pinned to 2.11.2 to retain minSdk 23 compatibility; WorkManager 2.12.0 raises minSdk to 24.
 - Android CI concurrency cancellation is disabled so active runs are not cancelled by newer pushes.
@@ -34,4 +34,4 @@ Finish and validate durable chapter downloads:
 - CI must pass tests, lint, APK assembly, package verification, and artifact upload.
 
 ## Exact resume point
-Branch cc/p2-download-queue. Latest implementation commits include 4e491abfea4842ffc2032f6372d7cf044b7681c1, c9a164068fe58ecc61e1fa140e4f704de31904b8, 063218a7fbd588282e13fa65e197ad890a05d0bb, 8c8d1d3394a9ac233faf58fba5d7e7e6bb4a11fe, and 8492ca4a363606cb2645ec4f13f43b63ee65772e. Open/update PR, wait for its actual CI result, inspect logs for failures, fix and rebuild. Physical-device offline-mode verification remains outstanding.
+Branch cc/p2-download-queue. Latest implementation commits include 4e491abfea4842ffc2032f6372d7cf044b7681c1, c9a164068fe58ecc61e1fa140e4f704de31904b8, 063218a7fbd588282e13fa65e197ad890a05d0bb, 8c8d1d3394a9ac233faf58fba5d7e7e6bb4a11fe, and 8492ca4a363606cb2645ec4f13f43b63ee65772e. PR #4 is open at https://github.com/kage049754/Circle-Ciel/pull/4. Poll run 53126738509 / job 164513935000; if it fails, retrieve full job logs, fix the first actionable failure, commit a coherent fix, and wait for the new CI result. Physical-device offline-mode verification remains outstanding.
