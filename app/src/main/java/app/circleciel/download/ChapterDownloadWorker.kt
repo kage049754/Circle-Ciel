@@ -20,8 +20,7 @@ class ChapterDownloadWorker(
         if (download.status == STATUS_PAUSED) return Result.success()
         dao.updateStatus(chapterId, STATUS_DOWNLOADING)
 
-        val safeId = chapterId.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        val chapterDirectory = File(applicationContext.filesDir, "offline/$safeId")
+        val chapterDirectory = DownloadStorage.chapterDirectory(applicationContext.filesDir, chapterId)
         if (!chapterDirectory.exists() && !chapterDirectory.mkdirs()) {
             dao.updateStatus(chapterId, STATUS_FAILED)
             return Result.failure()
@@ -40,7 +39,15 @@ class ChapterDownloadWorker(
                 val existing = page.localPath?.let(::File)
                 if (page.downloaded && existing?.isFile == true) continue
 
-                val connection = (URL(page.imageUrl).openConnection() as HttpURLConnection).apply {
+                val pageUrl = try { URL(page.imageUrl) } catch (_: Exception) {
+                    dao.updateStatus(chapterId, STATUS_FAILED)
+                    return Result.failure()
+                }
+                if (pageUrl.protocol != "https" && pageUrl.protocol != "http") {
+                    dao.updateStatus(chapterId, STATUS_FAILED)
+                    return Result.failure()
+                }
+                val connection = (pageUrl.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15_000
                     readTimeout = 30_000
                     instanceFollowRedirects = true
