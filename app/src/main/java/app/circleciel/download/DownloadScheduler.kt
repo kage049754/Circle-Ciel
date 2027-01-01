@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import androidx.work.await
 import app.circleciel.data.CircleCielDatabase
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
 object DownloadScheduler {
@@ -31,25 +32,41 @@ object DownloadScheduler {
         )
     }
 
+    /**
+     * Wait until WorkManager has stopped the worker before changing its durable
+     * state or deleting files. Awaiting cancelUniqueWork() alone only confirms
+     * the cancellation request was recorded; it does not wait for worker exit.
+     */
+    private suspend fun cancelAndAwait(context: Context, chapterId: String) {
+        val manager = WorkManager.getInstance(context)
+        val name = workName(chapterId)
+        manager.cancelUniqueWork(name).await()
+        manager.getWorkInfosForUniqueWorkFlow(name).first { infos ->
+            infos.isEmpty() || infos.all { it.state.isFinished }
+        }
+    }
+
     suspend fun pause(context: Context, chapterId: String) {
-        CircleCielDatabase.getInstance(context).downloadDao().updateStatus(chapterId, ChapterDownloadWorker.STATUS_PAUSED)
-        WorkManager.getInstance(context).cancelUniqueWork(workName(chapterId)).await()
+        cancelAndAwait(context, chapterId)
+        CircleCielDatabase.getInstance(context).downloadDao()
+            .updateStatus(chapterId, ChapterDownloadWorker.STATUS_PAUSED)
     }
 
     suspend fun resume(context: Context, chapterId: String) {
-        CircleCielDatabase.getInstance(context).downloadDao().updateStatus(chapterId, ChapterDownloadWorker.STATUS_QUEUED)
+        CircleCielDatabase.getInstance(context).downloadDao()
+            .updateStatus(chapterId, ChapterDownloadWorker.STATUS_QUEUED)
         enqueue(context, chapterId)
     }
 
     suspend fun retry(context: Context, chapterId: String) = resume(context, chapterId)
 
     suspend fun remove(context: Context, chapterId: String) {
-        WorkManager.getInstance(context).cancelUniqueWork(workName(chapterId)).await()
+        cancelAndAwait(context, chapterId)
         val dao = CircleCielDatabase.getInstance(context).downloadDao()
         dao.getPages(chapterId).forEach { page ->
             page.localPath?.let { path -> DownloadStorage.deleteManagedFile(context.filesDir, path) }
         }
-        DownloadStorage.chapterDirectory(context.filesDir, chapterId).deleteRecursively()
+        DownloadStorage.deleteChapterDirectory(context.filesDir, chapterId)
         dao.deletePages(chapterId)
         dao.deleteDownload(chapterId)
     }
