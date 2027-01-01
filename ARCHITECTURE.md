@@ -85,3 +85,17 @@ Target low-end Android phones and tablets. Bound image decode size, prefetch dis
 - UI: browse-to-read, library, reader settings, downloads, offline reading.
 - Compatibility: each supported extension/API/runtime combination.
 - Release: lint, unit tests, assemble, package metadata, install/launch, physical-device smoke tests.
+
+
+## 11. Mihon-style extension compatibility — researched constraints (2027-01-01)
+- Current Mihon stable reference inspected: v0.21.3 (released 2026-10-25). Its release notes state that this is the final major version supporting Tachiyomi 1.4 extensions; the next update is planned to drop that legacy format. Circle Ciel will target the maintained Tachiyomix 1.6 API first, not promise Tachiyomi 1.4 compatibility.
+- Tachiyomix 1.6 extension packages declare the `tachiyomi.extension` feature and metadata including `tachiyomix.name`, `tachiyomix.contentWarning`, `tachiyomix.extensionLib`, and `tachiyomi.extension.class`.
+- Tachiyomix 1.6 host requirements list minSdk 26, Kotlin 2.4.0, coroutines 1.11.0, kotlinx.serialization 1.11.0, OkHttp 5.5.0, jsoup 1.23.1, and Injekt. The current Circle Ciel base app is minSdk 23 / Kotlin 2.2.21, so it is not currently a Tachiyomix 1.6 runtime host. Preserve API 23 for core reading; gate any 1.6 execution to a verified API 26+ compatibility path or explicitly revise the minSdk only after a product decision. Do not silently advertise 1.6 support before dependency and device tests pass.
+- Mihon documents third-party extensions as untrusted software with full access to the app. A same-process classloader is not a sandbox. Circle Ciel must not describe in-process extension loading as isolated. Before executing third-party code, define the threat model, IPC boundary, file/credential capabilities, repository trust binding, signing checks, user consent, and uninstall/update rollback.
+- Start P3 with a read-only store-index parser and metadata/compatibility inspector. Treat repository index files and package metadata as untrusted input; enforce HTTPS, size limits, protobuf parse limits, package/signature consistency, source-store binding, version checks, and content-rating policy. Do not install or load extensions until those checks and the runtime boundary are implemented.
+- Extension stores are third-party, not Mihon-endorsed. Store attribution and origin must remain visible. Follow the v0.21 change that updates must come from the store that supplied the installed extension.
+- Compatibility references:
+  - Mihon v0.21.3 release notes: https://mihon.app/changelogs/v0.21.3
+  - Mihon extension FAQ/security warning: https://mihon.app/docs/faq/browse/extensions
+  - Tachiyomix 1.6 stub/API requirements and manifest metadata: https://github.com/mihonapp/tachiyomix
+  - Keiyoushi extension-source API and setup docs: https://github.com/keiyoushi/extensions-source
