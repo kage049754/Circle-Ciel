@@ -1,15 +1,18 @@
 package app.circleciel.data
 
+import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import android.content.Context
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "saved_series")
@@ -35,14 +38,36 @@ data class ReadingProgressEntity(
     val updatedAt: Long
 )
 
+@Entity(tableName = "chapter_downloads")
+data class ChapterDownloadEntity(
+    @PrimaryKey val chapterId: String,
+    val seriesId: String,
+    val seriesTitle: String,
+    val chapterTitle: String,
+    val scanlationGroup: String?,
+    val status: String,
+    val downloadedPages: Int,
+    val totalPages: Int,
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+@Entity(tableName = "download_pages", indices = [Index(value = ["chapterId", "pageIndex"], unique = true)])
+data class DownloadPageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val chapterId: String,
+    val pageIndex: Int,
+    val imageUrl: String,
+    val localPath: String? = null,
+    val downloaded: Boolean = false
+)
+
 @Dao
 interface SeriesDao {
     @Query("SELECT * FROM saved_series ORDER BY addedAt DESC")
     fun observeSavedSeries(): Flow<List<SavedSeriesEntity>>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveSeries(series: SavedSeriesEntity)
-
     @Query("DELETE FROM saved_series WHERE seriesId = :seriesId")
     suspend fun removeSeries(seriesId: String)
 }
@@ -51,36 +76,61 @@ interface SeriesDao {
 interface ReadingProgressDao {
     @Query("SELECT * FROM reading_progress WHERE chapterId = :chapterId LIMIT 1")
     suspend fun getProgress(chapterId: String): ReadingProgressEntity?
-
     @Query("SELECT * FROM reading_progress ORDER BY updatedAt DESC LIMIT 1")
     fun observeLatestProgress(): Flow<ReadingProgressEntity?>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveProgress(progress: ReadingProgressEntity)
-
     @Query("DELETE FROM reading_progress WHERE chapterId = :chapterId")
     suspend fun clearProgress(chapterId: String)
 }
 
+@Dao
+interface DownloadDao {
+    @Query("SELECT * FROM chapter_downloads ORDER BY createdAt DESC")
+    fun observeDownloads(): Flow<List<ChapterDownloadEntity>>
+    @Query("SELECT * FROM chapter_downloads WHERE chapterId = :chapterId LIMIT 1")
+    suspend fun getDownload(chapterId: String): ChapterDownloadEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveDownload(download: ChapterDownloadEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun savePages(pages: List<DownloadPageEntity>)
+    @Query("SELECT * FROM download_pages WHERE chapterId = :chapterId ORDER BY pageIndex")
+    suspend fun getPages(chapterId: String): List<DownloadPageEntity>
+    @Query("UPDATE download_pages SET downloaded = 1, localPath = :path WHERE id = :pageId")
+    suspend fun markPageDownloaded(pageId: Long, path: String)
+    @Query("UPDATE chapter_downloads SET status = :status, updatedAt = :updatedAt WHERE chapterId = :chapterId")
+    suspend fun updateStatus(chapterId: String, status: String, updatedAt: Long = System.currentTimeMillis())
+    @Query("UPDATE chapter_downloads SET downloadedPages = :count, updatedAt = :updatedAt WHERE chapterId = :chapterId")
+    suspend fun updateProgress(chapterId: String, count: Int, updatedAt: Long = System.currentTimeMillis())
+    @Query("DELETE FROM download_pages WHERE chapterId = :chapterId")
+    suspend fun deletePages(chapterId: String)
+    @Query("DELETE FROM chapter_downloads WHERE chapterId = :chapterId")
+    suspend fun deleteDownload(chapterId: String)
+}
+
 @Database(
-    entities = [SavedSeriesEntity::class, ReadingProgressEntity::class],
-    version = 1,
+    entities = [SavedSeriesEntity::class, ReadingProgressEntity::class, ChapterDownloadEntity::class, DownloadPageEntity::class],
+    version = 2,
     exportSchema = false
 )
 abstract class CircleCielDatabase : RoomDatabase() {
     abstract fun seriesDao(): SeriesDao
     abstract fun readingProgressDao(): ReadingProgressDao
+    abstract fun downloadDao(): DownloadDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS chapter_downloads (chapterId TEXT NOT NULL PRIMARY KEY, seriesId TEXT NOT NULL, seriesTitle TEXT NOT NULL, chapterTitle TEXT NOT NULL, scanlationGroup TEXT, status TEXT NOT NULL, downloadedPages INTEGER NOT NULL, totalPages INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS download_pages (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, chapterId TEXT NOT NULL, pageIndex INTEGER NOT NULL, imageUrl TEXT NOT NULL, localPath TEXT, downloaded INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_download_pages_chapterId_pageIndex ON download_pages (chapterId, pageIndex)")
+            }
+        }
         @Volatile private var INSTANCE: CircleCielDatabase? = null
-
         fun getInstance(context: Context): CircleCielDatabase =
             INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    CircleCielDatabase::class.java,
-                    "circle-ciel.db"
-                ).build().also { INSTANCE = it }
+                INSTANCE ?: Room.databaseBuilder(context.applicationContext, CircleCielDatabase::class.java, "circle-ciel.db")
+                    .addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
             }
     }
 }
