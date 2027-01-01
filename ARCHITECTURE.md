@@ -102,4 +102,4 @@ Target low-end Android phones and tablets. Bound image decode size, prefetch dis
 
 
 ## 12. P3 implementation boundary
-The first P3 slice is a read-only Tachiyomix 1.6 store-index parser. It accepts raw protobuf and optional gzip-compressed protobuf, applies strict size/field/URL/package validation, and returns metadata only. It does not fetch APKs, install packages, verify APK certificates, or load code. Store-key pinning and APK signature verification are separate required gates before install can be implemented.
+The first P3 slice is a read-only Tachiyomix store-index parser. It accepts protobuf or the protobuf JSON equivalent, with optional gzip compression, applies strict size/field/URL/package validation, and returns metadata only. It does not fetch APKs, install packages, verify APK certificates, or load code. Store-key pinning and APK signature verification are separate required gates before install can be implemented.

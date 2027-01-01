@@ -30,6 +30,33 @@ class ExtensionIndexParserTest {
     }
 
     @Test
+    fun parsesProtobufJsonEquivalentIndex() {
+        val result = ExtensionIndexParser.parse(jsonIndex().toByteArray())
+
+        assertEquals("JSON Test Store", result.name)
+        assertEquals("com.example.json.source", result.extensions.single().packageName)
+        assertEquals(-42L, result.extensions.single().sources.single().id)
+        assertEquals(ExtensionContentWarning.MIXED, result.extensions.single().contentWarning)
+    }
+
+    @Test
+    fun acceptsGzipCompressedJsonIndex() {
+        val raw = jsonIndex().toByteArray()
+        val compressed = ByteArrayOutputStream().also { output ->
+            GZIPOutputStream(output).use { it.write(raw) }
+        }.toByteArray()
+
+        assertEquals("JSON Test Store", ExtensionIndexParser.parse(compressed).name)
+    }
+
+    @Test
+    fun rejectsMalformedJsonIndex() {
+        assertThrows(ExtensionIndexException::class.java) {
+            ExtensionIndexParser.parse("{not-json".toByteArray())
+        }
+    }
+
+    @Test
     fun acceptsGzipCompressedIndex() {
         val raw = validIndex().toByteArray()
         val compressed = ByteArrayOutputStream().also { output ->
@@ -156,6 +183,36 @@ class ExtensionIndexParserTest {
             ExtensionIndexParser.parse(invalid.toByteArray())
         }
     }
+
+    private fun jsonIndex(): String = """
+        {
+          "name": "JSON Test Store",
+          "badgeLabel": "JSON",
+          "signingKey": "${"b".repeat(64)}",
+          "contact": { "website": "https://example.org" },
+          "extensionList": {
+            "extensions": [
+              {
+                "name": "JSON Extension",
+                "packageName": "com.example.json.source",
+                "resources": { "apkUrl": "https://example.org/source.apk" },
+                "extensionLib": "1.6",
+                "versionCode": "106001",
+                "versionName": "1.6.1",
+                "contentWarning": "CONTENT_WARNING_MIXED",
+                "sources": [
+                  {
+                    "id": "-42",
+                    "name": "JSON Source",
+                    "language": "en",
+                    "homeUrl": "https://example.org"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+    """.trimIndent()
 
     private fun validIndex(
         warning: ContentWarning = ContentWarning.CONTENT_WARNING_SAFE,

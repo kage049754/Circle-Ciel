@@ -7,6 +7,9 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.URI
 import java.util.zip.GZIPInputStream
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 
 class ExtensionIndexException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
@@ -34,9 +37,14 @@ object ExtensionIndexParser {
         if (input.isEmpty()) throw ExtensionIndexException("The extension index is empty.")
         val payload = decodePayload(input)
         val index = try {
-            Index.parseFrom(payload)
+            val jsonText = String(payload, Charsets.UTF_8).removePrefix("\uFEFF").trimStart()
+            if (jsonText.startsWith("{")) parseJsonIndex(jsonText) else Index.parseFrom(payload)
+        } catch (failure: ExtensionIndexException) {
+            throw failure
         } catch (failure: InvalidProtocolBufferException) {
             throw ExtensionIndexException("The extension index is not valid Tachiyomix protobuf.", failure)
+        } catch (failure: JSONException) {
+            throw ExtensionIndexException("The extension index is not valid Tachiyomix JSON.", failure)
         }
 
         val name = requiredText(index.name, "Store name", 128)
@@ -83,6 +91,136 @@ object ExtensionIndexParser {
             extensions = entries,
             extensionListUrl = extensionListUrl
         )
+    }
+
+    private fun parseJsonIndex(jsonText: String): Index {
+        val root = JSONObject(jsonText)
+        val builder = Index.newBuilder()
+            .setName(jsonString(root, "name"))
+            .setBadgeLabel(jsonString(root, "badgeLabel"))
+            .setSigningKey(jsonString(root, "signingKey"))
+
+        jsonObject(root, "contact")?.let { contact ->
+            val contactBuilder = app.circleciel.extensions.proto.Contact.newBuilder()
+                .setWebsite(jsonString(contact, "website"))
+            if (contact.has("discord") && !contact.isNull("discord")) {
+                contactBuilder.discord = jsonString(contact, "discord")
+            }
+            builder.contact = contactBuilder.build()
+        }
+        if (root.has("iconUrl") && !root.isNull("iconUrl")) {
+            builder.iconUrl = jsonString(root, "iconUrl")
+        }
+
+        val listValue = root.opt("extensionList")
+        val listUrlValue = root.opt("extensionListUrl")
+        if (listValue != null && listValue !== JSONObject.NULL) {
+            if (listUrlValue != null && listUrlValue !== JSONObject.NULL) {
+                throw ExtensionIndexException("The JSON index cannot contain both extensionList and extensionListUrl.")
+            }
+            val listObject = listValue as? JSONObject
+                ?: throw ExtensionIndexException("The extensionList field must be an object.")
+            val extensionArray = jsonArray(listObject, "extensions")
+                ?: throw ExtensionIndexException("The extensionList.extensions field must be an array.")
+            val listBuilder = app.circleciel.extensions.proto.ExtensionList.newBuilder()
+            for (position in 0 until extensionArray.length()) {
+                val extensionObject = extensionArray.optJSONObject(position)
+                    ?: throw ExtensionIndexException("Extension #${position + 1} must be an object.")
+                listBuilder.addExtensions(parseJsonExtension(extensionObject))
+            }
+            builder.extensionList = listBuilder.build()
+        } else if (listUrlValue != null && listUrlValue !== JSONObject.NULL) {
+            builder.extensionListUrl = jsonString(root, "extensionListUrl")
+        }
+        return builder.build()
+    }
+
+    private fun parseJsonExtension(
+        value: JSONObject
+    ): app.circleciel.extensions.proto.Extension {
+        val resources = jsonObject(value, "resources")
+            ?: throw ExtensionIndexException("An extension is missing its resources object.")
+        val resourceBuilder = app.circleciel.extensions.proto.Resources.newBuilder()
+            .setApkUrl(jsonString(resources, "apkUrl"))
+        if (resources.has("iconUrl") && !resources.isNull("iconUrl")) {
+            resourceBuilder.iconUrl = jsonString(resources, "iconUrl")
+        }
+
+        val builder = app.circleciel.extensions.proto.Extension.newBuilder()
+            .setName(jsonString(value, "name"))
+            .setPackageName(jsonString(value, "packageName"))
+            .setResources(resourceBuilder)
+            .setExtensionLib(jsonString(value, "extensionLib"))
+            .setVersionCode(jsonLong(value, "versionCode"))
+            .setVersionName(jsonString(value, "versionName"))
+            .setContentWarning(jsonContentWarning(value.opt("contentWarning")))
+
+        val sources = jsonArray(value, "sources") ?: JSONArray()
+        for (position in 0 until sources.length()) {
+            val source = sources.optJSONObject(position)
+                ?: throw ExtensionIndexException("Extension source #${position + 1} must be an object.")
+            val sourceBuilder = app.circleciel.extensions.proto.Source.newBuilder()
+                .setId(jsonLong(source, "id"))
+                .setName(jsonString(source, "name"))
+                .setLanguage(jsonString(source, "language"))
+                .setHomeUrl(jsonString(source, "homeUrl"))
+            val mirrors = jsonArray(source, "mirrorUrls") ?: JSONArray()
+            for (mirrorIndex in 0 until mirrors.length()) {
+                val mirror = mirrors.opt(mirrorIndex)
+                if (mirror !is String) {
+                    throw ExtensionIndexException("Extension source mirror #${mirrorIndex + 1} must be a string.")
+                }
+                sourceBuilder.addMirrorUrls(mirror)
+            }
+            if (source.has("message") && !source.isNull("message")) {
+                sourceBuilder.message = jsonString(source, "message")
+            }
+            builder.addSources(sourceBuilder)
+        }
+        return builder.build()
+    }
+
+    private fun jsonString(value: JSONObject, key: String): String {
+        val raw = value.opt(key)
+        if (raw == null || raw === JSONObject.NULL) return ""
+        return raw as? String
+            ?: throw ExtensionIndexException("The JSON field '$key' must be a string.")
+    }
+
+    private fun jsonLong(value: JSONObject, key: String): Long {
+        val raw = value.opt(key)
+        val parsed = when (raw) {
+            is String -> raw.toLongOrNull()
+            is Number -> raw.toLong().takeIf { it.toDouble() == raw.toDouble() }
+            else -> null
+        }
+        return parsed ?: throw ExtensionIndexException("The JSON field '$key' must be a signed 64-bit integer.")
+    }
+
+    private fun jsonObject(value: JSONObject, key: String): JSONObject? {
+        val raw = value.opt(key)
+        if (raw == null || raw === JSONObject.NULL) return null
+        return raw as? JSONObject
+            ?: throw ExtensionIndexException("The JSON field '$key' must be an object.")
+    }
+
+    private fun jsonArray(value: JSONObject, key: String): JSONArray? {
+        val raw = value.opt(key)
+        if (raw == null || raw === JSONObject.NULL) return null
+        return raw as? JSONArray
+            ?: throw ExtensionIndexException("The JSON field '$key' must be an array.")
+    }
+
+    private fun jsonContentWarning(raw: Any?): ContentWarning {
+        return when (raw) {
+            is String -> try {
+                ContentWarning.valueOf(raw)
+            } catch (_: IllegalArgumentException) {
+                ContentWarning.UNRECOGNIZED
+            }
+            is Number -> ContentWarning.forNumber(raw.toInt()) ?: ContentWarning.UNRECOGNIZED
+            else -> ContentWarning.CONTENT_WARNING_UNSPECIFIED
+        }
     }
 
     private fun parseExtension(
