@@ -99,3 +99,7 @@ Target low-end Android phones and tablets. Bound image decode size, prefetch dis
   - Mihon extension FAQ/security warning: https://mihon.app/docs/faq/browse/extensions
   - Tachiyomix 1.6 stub/API requirements and manifest metadata: https://github.com/mihonapp/tachiyomix
   - Keiyoushi extension-source API and setup docs: https://github.com/keiyoushi/extensions-source
+
+
+## 12. P3 implementation boundary
+The first P3 slice is a read-only Tachiyomix 1.6 store-index parser. It accepts raw protobuf and optional gzip-compressed protobuf, applies strict size/field/URL/package validation, and returns metadata only. It does not fetch APKs, install packages, verify APK certificates, or load code. Store-key pinning and APK signature verification are separate required gates before install can be implemented.
