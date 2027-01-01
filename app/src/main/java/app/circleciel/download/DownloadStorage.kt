@@ -29,4 +29,19 @@ object DownloadStorage {
         val candidate = File(path)
         if (isManagedFile(filesDir, candidate)) candidate.delete()
     }
+
+    /**
+     * Delete only the exact hashed chapter directory directly under offline/.
+     * Canonical-parent validation prevents a replaced directory/symlink from
+     * redirecting recursive cleanup outside the app's offline storage root.
+     */
+    fun deleteChapterDirectory(filesDir: File, chapterId: String): Boolean {
+        return try {
+            val root = File(filesDir, "offline").canonicalFile
+            val directory = chapterDirectory(filesDir, chapterId).canonicalFile
+            directory.parentFile == root && directory.isDirectory && directory.deleteRecursively()
+        } catch (_: java.io.IOException) {
+            false
+        }
+    }
 }
