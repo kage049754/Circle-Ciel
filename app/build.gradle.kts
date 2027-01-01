@@ -1,3 +1,8 @@
+import com.google.protobuf.gradle.builtins
+import com.google.protobuf.gradle.generateProtoTasks
+import com.google.protobuf.gradle.protobuf
+import com.google.protobuf.gradle.protoc
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -60,7 +65,7 @@ protobuf {
         artifact = "com.google.protobuf:protoc:4.33.1"
     }
     generateProtoTasks {
-        all().configureEach { task ->
+        all().forEach { task ->
             task.builtins {
                 create("java") {
                     option("lite")
