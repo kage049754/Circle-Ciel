@@ -26,11 +26,13 @@ Deliver working vertical slices. Prioritize a usable reader over broad feature c
 **Exit:** downloaded chapters work in airplane mode; library/progress survive restart.
 
 ## P3 — Extension platform
-- [ ] Extension catalog and install/update/uninstall lifecycle.
-- [ ] Define supported Mihon-style API/runtime and package compatibility.
-- [ ] Compatibility tests against real, permitted extensions.
-- [ ] Permission review, trust metadata, isolation, diagnostics, rollback.
-- [ ] Unsupported-version messaging.
+- [ ] Read-only extension-store index parser (current Mihon ecosystem uses protobuf `index.pb`); validate HTTPS origin, input size, parse limits, metadata, package identity, and version.
+- [ ] Define a maintained compatibility target: Tachiyomix 1.6 first; do not target legacy Tachiyomi 1.4 as a long-term promise.
+- [ ] Preserve core minSdk 23. Gate any Tachiyomix 1.6 execution to a verified API 26+ path; current Kotlin/dependency versions do not yet satisfy the 1.6 host requirements.
+- [ ] Extension install/update/uninstall lifecycle with repository-origin binding, signature checks, explicit user consent, rollback, and clear unsupported-version messaging.
+- [ ] Design and test a real security boundary before loading third-party code. Same-process extension loading is not sandboxed; do not claim isolation without an enforced IPC/process capability model.
+- [ ] Compatibility tests against real, permitted extensions and an explicit version/device matrix.
+- [ ] Permission review, trust metadata, diagnostics, content-rating policy, and safe failure handling.
 **Exit:** documented compatibility matrix and verified supported extensions. Universal compatibility is not a release claim.
 
 ## P4 — Complete reader product
