@@ -84,6 +84,33 @@ interface ReadingProgressDao {
     suspend fun clearProgress(chapterId: String)
 }
 
+@Entity(tableName = "extension_stores", indices = [Index(value = ["repositoryUrl"], unique = true)])
+data class ExtensionStoreEntity(
+    @PrimaryKey val storeId: String,
+    val name: String,
+    val badgeLabel: String,
+    val repositoryUrl: String,
+    val signingKeySha256: String,
+    val addedAt: Long,
+    val lastCheckedAt: Long
+)
+
+@Dao
+interface ExtensionStoreDao {
+    @Query("SELECT * FROM extension_stores ORDER BY addedAt DESC")
+    fun observeStores(): Flow<List<ExtensionStoreEntity>>
+    @Query("SELECT * FROM extension_stores WHERE storeId = :storeId LIMIT 1")
+    suspend fun getStore(storeId: String): ExtensionStoreEntity?
+    @Query("SELECT * FROM extension_stores WHERE repositoryUrl = :repositoryUrl LIMIT 1")
+    suspend fun getStoreByUrl(repositoryUrl: String): ExtensionStoreEntity?
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun addStore(store: ExtensionStoreEntity)
+    @Query("UPDATE extension_stores SET lastCheckedAt = :checkedAt WHERE storeId = :storeId")
+    suspend fun updateLastChecked(storeId: String, checkedAt: Long)
+    @Query("DELETE FROM extension_stores WHERE storeId = :storeId")
+    suspend fun removeStore(storeId: String)
+}
+
 @Dao
 interface DownloadDao {
     @Query("SELECT * FROM chapter_downloads ORDER BY createdAt DESC")
@@ -113,14 +140,15 @@ interface DownloadDao {
 }
 
 @Database(
-    entities = [SavedSeriesEntity::class, ReadingProgressEntity::class, ChapterDownloadEntity::class, DownloadPageEntity::class],
-    version = 2,
+    entities = [SavedSeriesEntity::class, ReadingProgressEntity::class, ChapterDownloadEntity::class, DownloadPageEntity::class, ExtensionStoreEntity::class],
+    version = 3,
     exportSchema = false
 )
 abstract class CircleCielDatabase : RoomDatabase() {
     abstract fun seriesDao(): SeriesDao
     abstract fun readingProgressDao(): ReadingProgressDao
     abstract fun downloadDao(): DownloadDao
+    abstract fun extensionStoreDao(): ExtensionStoreDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -130,11 +158,17 @@ abstract class CircleCielDatabase : RoomDatabase() {
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_download_pages_chapterId_pageIndex ON download_pages (chapterId, pageIndex)")
             }
         }
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS extension_stores (storeId TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, badgeLabel TEXT NOT NULL, repositoryUrl TEXT NOT NULL, signingKeySha256 TEXT NOT NULL, addedAt INTEGER NOT NULL, lastCheckedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_extension_stores_repositoryUrl ON extension_stores (repositoryUrl)")
+            }
+        }
         @Volatile private var INSTANCE: CircleCielDatabase? = null
         fun getInstance(context: Context): CircleCielDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(context.applicationContext, CircleCielDatabase::class.java, "circle-ciel.db")
-                    .addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
     }
 }

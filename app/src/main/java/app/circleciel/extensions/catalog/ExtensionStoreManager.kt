@@ -1,0 +1,204 @@
+package app.circleciel.extensions.catalog
+
+import app.circleciel.data.ExtensionStoreDao
+import app.circleciel.data.ExtensionStoreEntity
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.URI
+import java.net.URL
+import java.security.MessageDigest
+import javax.net.ssl.HttpsURLConnection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+data class FetchedExtensionIndex(
+    val requestedUrl: String,
+    val resolvedUrl: String,
+    val index: ExtensionStoreIndex
+)
+
+data class ExtensionStorePreview(
+    val repositoryUrl: String,
+    val resolvedUrl: String,
+    val index: ExtensionStoreIndex
+)
+
+sealed interface StoreTrustDecision {
+    data class FirstUse(val observedFingerprint: String) : StoreTrustDecision
+    data object Trusted : StoreTrustDecision
+    data class KeyChanged(val pinnedFingerprint: String, val observedFingerprint: String) : StoreTrustDecision
+}
+
+class StoreSigningKeyChangedException(
+    val pinnedFingerprint: String,
+    val observedFingerprint: String
+) : IOException("The extension store signing key changed. Refresh was blocked; review the new fingerprint manually.")
+
+object ExtensionStoreSecurity {
+    fun normalizeIndexUrl(raw: String): String {
+        if (raw.isBlank() || raw.length > 2_048) throw IllegalArgumentException("Store index URL is missing or too long.")
+        val uri = try {
+            URI(raw.trim()).normalize()
+        } catch (failure: Exception) {
+            throw IllegalArgumentException("Store index URL is invalid.", failure)
+        }
+        if (
+            uri.scheme?.lowercase() != "https" ||
+            uri.host.isNullOrBlank() ||
+            uri.rawUserInfo != null ||
+            uri.rawFragment != null
+        ) {
+            throw IllegalArgumentException("Extension stores must use an HTTPS URL without embedded credentials or fragments.")
+        }
+        return uri.toASCIIString()
+    }
+
+    fun storeId(repositoryUrl: String): String {
+        val normalized = normalizeIndexUrl(repositoryUrl)
+        return MessageDigest.getInstance("SHA-256")
+            .digest(normalized.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    fun evaluateTrust(pinnedFingerprint: String?, observedFingerprint: String): StoreTrustDecision {
+        val observed = observedFingerprint.lowercase()
+        if (pinnedFingerprint == null) return StoreTrustDecision.FirstUse(observed)
+        return if (pinnedFingerprint.equals(observed, ignoreCase = true)) {
+            StoreTrustDecision.Trusted
+        } else {
+            StoreTrustDecision.KeyChanged(pinnedFingerprint.lowercase(), observed)
+        }
+    }
+}
+
+/**
+ * HTTPS-only, bounded index downloader. Redirects are followed manually so a
+ * secure index URL can never downgrade to HTTP. No APK is downloaded here.
+ */
+class ExtensionStoreFetcher(
+    private val connectTimeoutMs: Int = 10_000,
+    private val readTimeoutMs: Int = 15_000,
+    private val maxResponseBytes: Int = 16 * 1024 * 1024
+) {
+    suspend fun fetch(indexUrl: String): FetchedExtensionIndex = withContext(Dispatchers.IO) {
+        fetchBlocking(indexUrl)
+    }
+
+    private fun fetchBlocking(indexUrl: String): FetchedExtensionIndex {
+        val requestedUrl = ExtensionStoreSecurity.normalizeIndexUrl(indexUrl)
+        var currentUrl = requestedUrl
+        val visited = mutableSetOf<String>()
+
+        repeat(MAX_REDIRECTS + 1) { redirectNumber ->
+            if (!visited.add(currentUrl)) throw IOException("The extension store redirected in a loop.")
+            val connection = try {
+                URL(currentUrl).openConnection() as? HttpsURLConnection
+                    ?: throw IOException("The extension store did not use HTTPS.")
+            } catch (failure: Exception) {
+                if (failure is IOException) throw failure
+                throw IOException("Unable to open the extension store URL.", failure)
+            }
+
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = connectTimeoutMs
+                connection.readTimeout = readTimeoutMs
+                connection.setRequestProperty("Accept", "application/json, application/octet-stream, application/x-protobuf")
+                connection.setRequestProperty("Accept-Encoding", "identity")
+                connection.setRequestProperty("User-Agent", "CircleCiel/0.1")
+
+                val status = connection.responseCode
+                if (status in 300..399) {
+                    if (redirectNumber == MAX_REDIRECTS) throw IOException("The extension store exceeded the redirect limit.")
+                    val location = connection.getHeaderField("Location")
+                        ?: throw IOException("The extension store returned a redirect without a location.")
+                    val resolved = try {
+                        URI(currentUrl).resolve(location).toString()
+                    } catch (failure: Exception) {
+                        throw IOException("The extension store returned an invalid redirect URL.", failure)
+                    }
+                    currentUrl = ExtensionStoreSecurity.normalizeIndexUrl(resolved)
+                } else {
+                    if (status !in 200..299) throw IOException("Extension store request failed with HTTP $status.")
+                    val declaredLength = connection.contentLengthLong
+                    if (declaredLength > maxResponseBytes) {
+                        throw IOException("The extension store response exceeds the size limit.")
+                    }
+                    val bytes = connection.inputStream.use { readBounded(it, maxResponseBytes) }
+                    val index = ExtensionIndexParser.parse(bytes)
+                    return FetchedExtensionIndex(requestedUrl, currentUrl, index)
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+        throw IOException("The extension store redirect limit was exceeded.")
+    }
+
+    private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > limit) throw IOException("The extension store response exceeds the size limit.")
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
+    private companion object {
+        const val MAX_REDIRECTS = 3
+    }
+}
+
+/**
+ * Stores only a user-approved signing-key pin. A changed key blocks refresh;
+ * package installation and extension execution are deliberately not included.
+ */
+class ExtensionStoreManager(
+    private val dao: ExtensionStoreDao,
+    private val fetcher: ExtensionStoreFetcher = ExtensionStoreFetcher()
+) {
+    suspend fun preview(repositoryUrl: String): ExtensionStorePreview {
+        val normalized = ExtensionStoreSecurity.normalizeIndexUrl(repositoryUrl)
+        val fetched = fetcher.fetch(normalized)
+        return ExtensionStorePreview(normalized, fetched.resolvedUrl, fetched.index)
+    }
+
+    suspend fun trust(preview: ExtensionStorePreview, now: Long = System.currentTimeMillis()): ExtensionStoreEntity {
+        val normalized = ExtensionStoreSecurity.normalizeIndexUrl(preview.repositoryUrl)
+        if (normalized != preview.repositoryUrl) throw IllegalArgumentException("The preview URL changed; fetch it again.")
+        if (dao.getStoreByUrl(normalized) != null) throw IllegalStateException("This extension store is already added.")
+        val entity = ExtensionStoreEntity(
+            storeId = ExtensionStoreSecurity.storeId(normalized),
+            name = preview.index.name,
+            badgeLabel = preview.index.badgeLabel,
+            repositoryUrl = normalized,
+            signingKeySha256 = preview.index.signingKeySha256,
+            addedAt = now,
+            lastCheckedAt = now
+        )
+        dao.addStore(entity)
+        return entity
+    }
+
+    suspend fun refresh(store: ExtensionStoreEntity): ExtensionStoreIndex {
+        val fetched = fetcher.fetch(store.repositoryUrl)
+        when (val trust = ExtensionStoreSecurity.evaluateTrust(store.signingKeySha256, fetched.index.signingKeySha256)) {
+            StoreTrustDecision.Trusted -> {
+                dao.updateLastChecked(store.storeId, System.currentTimeMillis())
+                return fetched.index
+            }
+            is StoreTrustDecision.KeyChanged -> throw StoreSigningKeyChangedException(
+                trust.pinnedFingerprint,
+                trust.observedFingerprint
+            )
+            is StoreTrustDecision.FirstUse -> throw IllegalStateException("A saved store is missing its pinned signing key.")
+        }
+    }
+
+    suspend fun remove(storeId: String) = dao.removeStore(storeId)
+}

@@ -107,3 +107,11 @@ The first P3 slice is a read-only Tachiyomix store-index parser. It accepts prot
 
 ### Live catalog compatibility spot-check
 A read-only inspection of the current Keiyoushi JSON index found 1,842 extensions and 2,965 sources. The catalog includes source home-page metadata using `smb://127.0.0.1` and up to 17 mirror URLs for a source. The parser therefore permits SMB only for the non-fetching `homeUrl` metadata field and allows up to 32 HTTPS/HTTP mirrors; APK, icon, store, and extension-list fetch URLs remain HTTPS-only. This was a metadata spot-check, not a download/install/runtime test.
+
+
+### P3 store trust and retrieval
+- Extension stores are persisted in Room v3 with a pinned SHA-256 signing-key fingerprint and unique HTTPS index URL.
+- Store preview is read-only. The user must explicitly trust the observed fingerprint before a store is saved.
+- Refresh compares the current fingerprint with the pinned value and blocks if it changes. No automatic key rotation.
+- Index retrieval is HTTPS-only, manually follows at most three HTTPS redirects, applies connect/read timeouts, and caps response bytes before parsing.
+- This layer does not download APKs, install packages, verify APK signing certificates, or execute extension code.
