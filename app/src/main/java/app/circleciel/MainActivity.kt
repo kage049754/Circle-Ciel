@@ -378,7 +378,9 @@ private fun ChapterReaderScreen(source: MangaDexSource, seriesId: String, series
             val previous = database.readingProgressDao().getProgress(chapter.id)
             val savedDownload = database.downloadDao().getDownload(chapter.id)
             val savedPages = if (savedDownload?.status == ChapterDownloadWorker.STATUS_COMPLETED) database.downloadDao().getPages(chapter.id) else emptyList()
-            val availableLocalPages = savedPages.filter { it.localPath?.let(::File)?.isFile == true }.associate { it.pageIndex to it.localPath!! }
+            val availableLocalPages = savedPages.filter {
+                it.localPath?.let { path -> DownloadStorage.isManagedFile(context.filesDir, File(path)) } == true
+            }.associate { it.pageIndex to it.localPath!! }
             if (availableLocalPages.size == savedDownload?.totalPages && availableLocalPages.isNotEmpty()) {
                 localPagePaths = availableLocalPages
                 pages = savedPages.sortedBy { it.pageIndex }.map { app.circleciel.source.ChapterPage(it.pageIndex, it.imageUrl, source.id) }
