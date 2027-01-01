@@ -4,13 +4,13 @@
 - Repository: kage049754/Circle-Ciel
 - Main branch baseline: P0 and P1 are merged; P2 local library and reading progress are merged in PR #3 at 5a19d939af0daef283a4482358bef4bbcd182231.
 - Active branch: cc/p2-download-queue, PR #4: https://github.com/kage049754/Circle-Ciel/pull/4.
-- Latest PR head: 3fee5ee2d90ad7872c5139082479d28607efe436.
+- Latest PR head: a6ebc5dfb4569817f5dfca8f0757c8f2f28cee95.
 - P0: Android scaffold and CI verified. Gradle wrapper launcher scripts/JAR remain outstanding; CI currently installs pinned Gradle 8.13 directly.
 - P1: MangaDex safe-rated search, series details, English chapter feed with scanlation-group credits, page resolver, vertical reader, and Room reading progress are merged.
 - P2 implementation: Room-backed download/page records and v1-to-v2 migration; WorkManager unique jobs, connected-network constraint and exponential retry; pause/resume/retry/remove UI; one-page-at-a-time streaming to app-private storage; completed-download reader resolution.
-- P2 storage hardening in commits 5e1d3b7, 5269e8d, b8da4db, dac1779, and 3fee5ee: SHA-256 chapter directories prevent sanitized-ID collisions; stored paths are canonicalized and constrained to the app-private offline directory before rendering or deletion; non-HTTP(S) page URLs are rejected; unit tests cover stable unique directories and safe cleanup.
+- P2 storage and reliability hardening in commits 5e1d3b7, 5269e8d, b8da4db, dac1779, 3fee5ee, c2731ea, and a6ebc5d: SHA-256 chapter directories prevent sanitized-ID collisions; stored paths are canonicalized and constrained to the app-private offline directory before rendering or deletion; non-HTTP(S) page URLs are rejected; unit tests cover stable unique directories and safe cleanup; worker concurrency is capped at two; MangaDex at-home URLs are refreshed at every worker start/retry.
 - CI run 53127845827 / job 164517414596 passed on prior PR head 98812cc66f55174aa520580c86b59ae0a47998f7. Unit tests, Android lint, debug APK assembly, package verification, and artifact upload all passed. Artifact 18397391594, 19,202,600 bytes, SHA-256 zip digest 15af93dbf60c1d0dd8a950b63b38979e3f24f0fc749df71ac6153ebd58c3.
-- Latest code validation: run 53133414680 / job 164534795931 was in progress at last inspection; run 53133424434 / job 164534826484 was queued for latest head 3fee5ee2d90ad7872c5139082479d28607efe436. Do not treat the storage-hardening commits as verified until the latest-head run passes.
+- Latest code validation at last check: run 53133424434 / job 164534826484 was in progress for head 3fee5ee2d90ad7872c5139082479d28607efe436. The concurrency/URL-refresh commits c2731ea and a6ebc5d were pushed after that run started and require a new latest-head CI run. Do not treat these latest changes as verified until that run passes.
 - Earlier failures were real and fixed: run 53126738509 / job 164513935000 failed because DownloadsScreen and Compose context were missing; commit 78677c0 fixed them. Run 53127442465 / job 164516149313 failed because a ChapterPage test constructor omitted sourceId; commit 85c2f94 fixed it.
 - Toolchain: AGP 8.13.2, Kotlin 2.2.21, Gradle 8.13, JDK 17, compile/target SDK 36, min SDK 23; Room 2.8.5/KSP 2.3.16.
 - WorkManager 2.11.2 is pinned to retain minSdk 23 compatibility.
@@ -33,12 +33,12 @@ Use the public read-only MangaDex API with safe-rated search. Chapter listings d
 ## Active task
 Complete P2 download/offline reliability:
 - Validate latest-head CI after storage hardening.
-- Add/verify a low-end-device concurrency cap for downloads.
+- Verify the two-worker concurrency cap.
 - Verify pause/resume/retry/remove transitions and recovery after process death/network loss.
-- Ensure expired MangaDex at-home URLs can be refreshed when a queued download resumes.
+- Validate refreshed MangaDex at-home URLs and behavior if the page list changes while queued.
 - Verify fully downloaded chapters resolve without network access.
 - Preserve existing Room v1 data through migration.
 - Test airplane mode and app restart on a physical Android device when available.
 
 ## Exact resume point
-Poll run 53133424434 for head 3fee5ee2d90ad7872c5139082479d28607efe436. Inspect job 164534826484 and its logs if it fails. Run 53133414680 / job 164534795931 is an earlier head and may be superseded. If latest CI passes, inspect the APK artifact and continue with download concurrency and stale MangaDex URL recovery. Physical-device verification remains outstanding and must not be claimed.
+Poll run 53133424434 / job 164534826484 for head 3fee5ee2d90ad7872c5139082479d28607efe436, then locate the newer run for head a6ebc5dfb4569817f5dfca8f0757c8f2f28cee95. Inspect logs and fix actual failures. If latest CI passes, inspect its APK artifact and continue P2 runtime tests and storage management. Physical-device verification remains outstanding and must not be claimed.
