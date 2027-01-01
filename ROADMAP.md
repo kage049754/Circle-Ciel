@@ -20,9 +20,9 @@ Deliver working vertical slices. Prioritize a usable reader over broad feature c
 
 ## P2 — Library and offline
 - [x] Add/remove series and local library persistence. Categories, sorting, filters, unread state remain.
-- [ ] Durable WorkManager download queue with pause/resume/retry and bounded concurrency (implementation now limits active workers to two; latest CI validation pending).
-- [ ] Offline chapter resolver and storage management (implemented; offline/device behavior still requires runtime verification).
-- [ ] Resilience to process death and network loss; MangaDex at-home page URLs are now refreshed whenever a worker starts or retries.
+- [ ] Durable WorkManager download queue with pause/resume/retry and bounded concurrency (two-worker cap and cancellation/cleanup ordering implemented; latest CI validation pending).
+- [ ] Offline chapter resolver and storage management (implemented with canonical-path cleanup guard; offline/device behavior still requires runtime verification).
+- [ ] Resilience to process death and network loss; MangaDex at-home page URLs are refreshed whenever a worker starts or retries; worker cancellation now waits for terminal WorkManager state before pause/remove cleanup.
 **Exit:** downloaded chapters work in airplane mode; library/progress survive restart.
 
 ## P3 — Extension platform
