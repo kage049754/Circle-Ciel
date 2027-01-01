@@ -460,13 +460,7 @@ private fun LibraryScreen(database: CircleCielDatabase) {
             Text("Your library is empty. Open Browse and save a series to keep it here.", color = Muted, fontSize = 14.sp)
         }
         items(savedSeries, key = { it.seriesId }) { series ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Panel),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().clickable(enabled = download.status == ChapterDownloadWorker.STATUS_COMPLETED) {
-                    selectedDownload = download
-                }
-            ) {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(series.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     if (series.description.isNotBlank()) Text(series.description.take(180), color = Muted, fontSize = 12.sp)
@@ -513,7 +507,13 @@ private fun DownloadsScreen(database: CircleCielDatabase) {
             Text("No chapters queued or downloaded yet. Open a series and select DOWNLOAD CHAPTER.", color = Muted, fontSize = 14.sp)
         }
         items(downloads, key = { it.chapterId }) { download ->
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().clickable(enabled = download.status == ChapterDownloadWorker.STATUS_COMPLETED) {
+                    selectedDownload = download
+                }
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(download.seriesTitle, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text(download.chapterTitle, color = Accent, fontSize = 12.sp)
