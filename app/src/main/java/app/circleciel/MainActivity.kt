@@ -381,7 +381,7 @@ private fun ChapterReaderScreen(source: MangaDexSource, seriesId: String, series
             val availableLocalPages = savedPages.filter { it.localPath?.let(::File)?.isFile == true }.associate { it.pageIndex to it.localPath!! }
             if (availableLocalPages.size == savedDownload?.totalPages && availableLocalPages.isNotEmpty()) {
                 localPagePaths = availableLocalPages
-                pages = savedPages.sortedBy { it.pageIndex }.map { app.circleciel.source.ChapterPage(it.pageIndex, it.imageUrl) }
+                pages = savedPages.sortedBy { it.pageIndex }.map { app.circleciel.source.ChapterPage(it.pageIndex, it.imageUrl, source.id) }
             } else {
                 pages = source.getPages(chapter.id)
             }
