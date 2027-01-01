@@ -12,16 +12,16 @@ Deliver working vertical slices. Prioritize a usable reader over broad feature c
 ## P1 — Reading foundation
 - [x] Source API and normalized series model.
 - [x] One legally usable demonstrator source adapter (MangaDex safe-rated search).
-- [ ] Browse/search/detail/chapter list (search is on main; details and English chapter feed are in draft PR #1, pending CI).
-- [ ] Normalized chapter/page models and page resolver.
-- [ ] Vertical webtoon and paged LTR/RTL reader.
-- [ ] Save/restore reading progress.
+- [x] Browse/search/detail/chapter list.
+- [x] Normalized chapter/page models and page resolver.
+- [x] Vertical webtoon reader. Paged LTR/RTL remains.
+- [x] Save/restore reading progress (local Room persistence).
 **Exit:** browse a supported source, open/read a chapter, leave, and resume.
 
 ## P2 — Library and offline
-- [ ] Add/remove series, categories, sorting, filters, unread state.
-- [ ] Durable download queue with pause/resume/retry and bounded concurrency.
-- [ ] Offline chapter resolver and storage management.
+- [x] Add/remove series and local library persistence. Categories, sorting, filters, unread state remain.
+- [ ] Durable WorkManager download queue with pause/resume/retry and bounded concurrency (implementation under CI validation).
+- [ ] Offline chapter resolver and storage management (implementation under CI validation).
 - [ ] Resilience to process death and network loss.
 **Exit:** downloaded chapters work in airplane mode; library/progress survive restart.
 
