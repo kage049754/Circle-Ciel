@@ -74,6 +74,7 @@ import app.circleciel.data.ChapterDownloadEntity
 import app.circleciel.data.DownloadPageEntity
 import app.circleciel.download.DownloadScheduler
 import app.circleciel.download.ChapterDownloadWorker
+import app.circleciel.download.DownloadStorage
 import java.io.File
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.debounce
@@ -373,6 +374,7 @@ private fun ChapterReaderScreen(source: MangaDexSource, seriesId: String, series
     var loading by remember(chapter.id) { mutableStateOf(true) }
     var error by remember(chapter.id) { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val context = LocalContext.current
     LaunchedEffect(chapter.id) {
         try {
             val previous = database.readingProgressDao().getProgress(chapter.id)
