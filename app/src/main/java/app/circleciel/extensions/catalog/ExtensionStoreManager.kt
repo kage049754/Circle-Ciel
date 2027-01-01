@@ -120,8 +120,8 @@ class ExtensionStoreFetcher(
                     currentUrl = ExtensionStoreSecurity.normalizeIndexUrl(resolved)
                 } else {
                     if (status !in 200..299) throw IOException("Extension store request failed with HTTP $status.")
-                    val declaredLength = connection.contentLengthLong
-                    if (declaredLength > maxResponseBytes) {
+                    val declaredLength = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                    if (declaredLength > maxResponseBytes.toLong()) {
                         throw IOException("The extension store response exceeds the size limit.")
                     }
                     val bytes = connection.inputStream.use { readBounded(it, maxResponseBytes) }
