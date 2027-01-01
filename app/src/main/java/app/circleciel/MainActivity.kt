@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,8 +59,10 @@ import androidx.compose.ui.unit.sp
 import app.circleciel.source.MangaDexSource
 import app.circleciel.source.MangaSeries
 import app.circleciel.source.MangaChapter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 
@@ -500,6 +503,18 @@ private fun DownloadsScreen(database: CircleCielDatabase) {
     val context = LocalContext.current
     val downloads by database.downloadDao().observeDownloads().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    var storageBytes by remember { mutableLongStateOf(0L) }
+    val storageSignature = downloads.map { it.chapterId to it.status }
+    LaunchedEffect(storageSignature) {
+        storageBytes = withContext(Dispatchers.IO) {
+            val offlineDirectory = File(context.filesDir, "offline")
+            if (offlineDirectory.isDirectory) {
+                offlineDirectory.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            } else {
+                0L
+            }
+        }
+    }
     var selectedDownload by remember { mutableStateOf<ChapterDownloadEntity?>(null) }
     if (selectedDownload != null) {
         val download = selectedDownload!!
@@ -522,6 +537,7 @@ private fun DownloadsScreen(database: CircleCielDatabase) {
             Text("OFFLINE LIBRARY", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text("Downloads.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text("Chapters are stored privately on this device.", color = Muted, fontSize = 13.sp)
+            Text("Storage used · ${formatStorageSize(storageBytes)}", color = Muted, fontSize = 11.sp)
         }
         if (downloads.isEmpty()) item {
             Text("No chapters queued or downloaded yet. Open a series and select DOWNLOAD CHAPTER.", color = Muted, fontSize = 14.sp)
@@ -559,6 +575,13 @@ private fun DownloadsScreen(database: CircleCielDatabase) {
             }
         }
     }
+}
+
+private fun formatStorageSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024L * 1024L -> "%.1f GB".format(bytes.toDouble() / (1024L * 1024L * 1024L))
+    bytes >= 1024L * 1024L -> "%.1f MB".format(bytes.toDouble() / (1024L * 1024L))
+    bytes >= 1024L -> "%.1f KB".format(bytes.toDouble() / 1024L)
+    else -> "$bytes B"
 }
 
 @Composable
