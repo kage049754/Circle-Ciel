@@ -69,3 +69,7 @@
 - Latest PR CI passed: run `53134365030`.
 - Main push CI: run `53134766330`, queued at last check.
 - Device/runtime checks remain outstanding and must not be marked complete without evidence.
+
+- New P2 follow-up: re-download flow now rejects duplicate QUEUED/DOWNLOADING/PAUSED chapters; it fetches fresh page metadata before removing an older FAILED/COMPLETED download, preserving the existing offline copy if source lookup fails. The old managed directory is removed through the cancellation-safe DownloadScheduler.remove path before new page records are saved.
+- Commits: 1cea212b22224d19e8e1dacf9a93e5dc897ca8a3 (duplicate/re-download guard); 63b8d11d50300704e1ddcdd5cf858a3577347a65 (explicit null-safe active-state check).
+- Main merge CI run 53134766330 is in progress. Follow-up main run 53134839772 is in progress on the initial re-download guard; latest-head run 53134849728 is in progress/queued for the null-safe correction. Await latest-head result before marking the re-download guard verified.
