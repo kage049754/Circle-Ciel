@@ -57,7 +57,7 @@
 
 ## Next unfinished tasks
 1. Inspect main-branch CI run `53134766330`, logs, and artifact after PR #4 merge.
-2. Harden re-download behavior so replacing a completed/failed chapter cleans its previous managed files and cannot race an active worker.
+2. Validate re-download behavior on device; duplicate active downloads are now rejected, and completed/failed downloads are replaced only after fresh page metadata is fetched and prior managed files are safely removed.
 3. Add tests for download status transitions and database migration where an Android test runtime is available.
 4. Verify partial-page recovery, WorkManager process-death resumption, and network-loss retry.
 5. Complete physical-device airplane-mode and install/launch verification when a device/runtime is available.
@@ -73,3 +73,7 @@
 - New P2 follow-up: re-download flow now rejects duplicate QUEUED/DOWNLOADING/PAUSED chapters; it fetches fresh page metadata before removing an older FAILED/COMPLETED download, preserving the existing offline copy if source lookup fails. The old managed directory is removed through the cancellation-safe DownloadScheduler.remove path before new page records are saved.
 - Commits: 1cea212b22224d19e8e1dacf9a93e5dc897ca8a3 (duplicate/re-download guard); 63b8d11d50300704e1ddcdd5cf858a3577347a65 (explicit null-safe active-state check).
 - Main merge CI run 53134766330 is in progress. Follow-up main run 53134839772 is in progress on the initial re-download guard; latest-head run 53134849728 is in progress/queued for the null-safe correction. Await latest-head result before marking the re-download guard verified.
+
+- P2 storage-management follow-up: Downloads now calculates total bytes under the app-private offline directory on Dispatchers.IO and displays a locale-stable storage-used value. The scan refreshes when download IDs/statuses change rather than on every page progress update.
+- Re-download guard commits: 1cea212b22224d19e8e1dacf9a93e5dc897ca8a3 and 63b8d11d50300704e1ddcdd5cf858a3577347a65. Storage display commits: 887a678b52b815e9cc11032f90e73a8f3400f80e and 77b107bee0f487d19fc720df961c9f1ca4398428.
+- CI run 53134849728 / job 164539291547 passed the re-download guard and APK verification; artifact 18399813453 (19,218,138 bytes). CI run 53135197907 / job 164540392915 passed storage usage display, tests, lint, APK assembly, package verification, and upload; artifact 18398978822 (19,220,551 bytes), ZIP SHA-256 3b997f55d6fadfa74d1585ab249c3732eb098addc61b55ef057816398b75358b. Package metadata remained app.circleciel 0.1.0, compileSdk 36.
