@@ -1,6 +1,7 @@
 package app.circleciel.download
 
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -40,5 +41,28 @@ class DownloadStorageTest {
         DownloadStorage.deleteManagedFile(temporaryFolder.root, outside.absolutePath)
 
         assertTrue(outside.isFile)
+    }
+
+    @Test
+    fun chapterDirectoryCleanupRemovesOnlyItsOwnDirectory() {
+        val directory = DownloadStorage.chapterDirectory(temporaryFolder.root, "chapter-1")
+        assertTrue(directory.mkdirs())
+        File(directory, "page.img").writeText("page")
+
+        assertTrue(DownloadStorage.deleteChapterDirectory(temporaryFolder.root, "chapter-1"))
+        assertFalse(directory.exists())
+    }
+
+    @Test
+    fun chapterDirectoryCleanupCannotFollowSymlinkOutsideOfflineRoot() {
+        val outside = File(temporaryFolder.root, "outside").apply { mkdirs() }
+        val sentinel = File(outside, "keep.img").apply { writeText("keep") }
+        val offline = File(temporaryFolder.root, "offline").apply { mkdirs() }
+        val expected = DownloadStorage.chapterDirectory(temporaryFolder.root, "chapter-link")
+        Files.createSymbolicLink(expected.toPath(), outside.toPath())
+
+        assertFalse(DownloadStorage.deleteChapterDirectory(temporaryFolder.root, "chapter-link"))
+        assertTrue(sentinel.isFile)
+        assertTrue(offline.isDirectory)
     }
 }
