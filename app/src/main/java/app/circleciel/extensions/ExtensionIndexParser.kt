@@ -230,6 +230,22 @@ object ExtensionIndexParser {
         return Source(id, name, language, home, mirrors, message)
     }
 
+    /**
+     * Resolve an index's declared extension-list URL against the index location.
+     * Absolute external HTTPS URLs are allowed, but callers must retain and display
+     * both origins and enforce an explicit redirect policy when fetching.
+     */
+    fun resolveExtensionListUrl(repositoryIndexUrl: String, declaredUrl: String): String {
+        requireHttps(repositoryIndexUrl, "Repository index URL")
+        require(declaredUrl.isNotBlank()) { "The extension-list URL is empty." }
+        val base = URI(repositoryIndexUrl)
+        val declared = runCatching { URI(declaredUrl) }.getOrNull()
+            ?: throw IllegalArgumentException("The extension-list URL is invalid.")
+        val resolved = base.resolve(declared).normalize().toString()
+        requireHttps(resolved, "Resolved extension-list URL")
+        return resolved
+    }
+
     private fun requireHttps(value: String, label: String) {
         val uri = runCatching { URI(value) }.getOrNull()
         require(uri != null && uri.isAbsolute && uri.scheme.equals("https", true) &&
