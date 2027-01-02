@@ -513,6 +513,7 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
     val scope = rememberCoroutineScope()
     var repositoryUrl by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf<ExtensionStorePreview?>(null) }
+    var catalogByStore by remember { mutableStateOf<Map<String, app.circleciel.extensions.catalog.ExtensionStoreIndex>>(emptyMap()) }
     var loading by remember { mutableStateOf(false) }
     var busyStoreId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -604,6 +605,15 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                             color = Muted,
                             fontSize = 11.sp
                         )
+                        candidate.index.extensions.take(8).forEach { extension ->
+                            Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                                Text(extension.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("API ${extension.extensionLib} · v${extension.versionName} · ${extension.contentWarning.name} · ${extension.sources.size} sources", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                        if (candidate.index.extensions.size > 8) {
+                            Text("and ${candidate.index.extensions.size - 8} more entries", color = Muted, fontSize = 10.sp)
+                        }
                         Text("Index URL", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(candidate.repositoryUrl, color = Color.White, fontSize = 11.sp)
                         if (candidate.resolvedUrl != candidate.repositoryUrl) {
@@ -624,8 +634,9 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                                     error = null
                                     notice = null
                                     try {
-                                        manager.trust(candidate)
-                                        notice = "Store added. Its signing-key fingerprint is now pinned."
+                                        val savedStore = manager.trust(candidate)
+                                        notice = "Store added. Its signing-key fingerprint is pinned; verify / refresh it to load the current catalog."
+                                        catalogByStore = catalogByStore - savedStore.storeId
                                         preview = null
                                         repositoryUrl = ""
                                     } catch (failure: Exception) {
@@ -662,6 +673,18 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                     Text("Pinned SHA-256", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text(store.signingKeySha256.chunked(4).joinToString(" "), color = Color.White, fontSize = 10.sp, lineHeight = 15.sp)
                     Text("Last checked · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(store.lastCheckedAt))}", color = Muted, fontSize = 10.sp)
+                    catalogByStore[store.storeId]?.let { catalog ->
+                        Text("CATALOG · ${catalog.extensions.size} ENTRIES", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        catalog.extensions.take(12).forEach { extension ->
+                            Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                                Text(extension.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("API ${extension.extensionLib} · v${extension.versionName} · ${extension.contentWarning.name} · ${extension.sources.size} sources", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                        if (catalog.extensions.size > 12) {
+                            Text("${catalog.extensions.size - 12} additional entries not shown", color = Muted, fontSize = 10.sp)
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(
                             enabled = busyStoreId == null,
@@ -672,6 +695,7 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                                     notice = null
                                     try {
                                         val refreshed = manager.refresh(store)
+                                        catalogByStore = catalogByStore + (store.storeId to refreshed)
                                         notice = "Store verified. ${refreshed.extensions.size} extensions and ${refreshed.extensions.sumOf { it.sources.size }} sources are listed."
                                     } catch (failure: StoreSigningKeyChangedException) {
                                         error = "Signing key changed. Refresh was blocked. Pinned: ${failure.pinnedFingerprint}. Observed: ${failure.observedFingerprint}. Remove and preview the store again only after independently verifying the new key."
@@ -692,6 +716,7 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                                     notice = null
                                     try {
                                         manager.remove(store.storeId)
+                                        catalogByStore = catalogByStore - store.storeId
                                         notice = "Store removed. No extension packages were changed."
                                     } catch (failure: Exception) {
                                         error = failure.message ?: "Unable to remove this store."
