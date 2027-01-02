@@ -1,0 +1,114 @@
+package app.circleciel.extensions
+
+import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class ExtensionIndexParserTest {
+    @Test
+    fun parsesReadOnlyTachiyomixIndexAndSourceMetadata() {
+        val source = message(
+            stringField(2, "Manga Source"),
+            stringField(3, "en"),
+            stringField(4, "https://source.example")
+        )
+        val resources = message(stringField(1, "https://repo.example/app.apk"))
+        val extension = message(
+            stringField(1, "Reader Extension"),
+            stringField(2, "org.example.reader"),
+            bytesField(3, resources),
+            stringField(4, "1.6.0"),
+            varintField(5, 12),
+            stringField(6, "1.2.3"),
+            varintField(7, 1),
+            bytesField(8, source)
+        )
+        val list = message(bytesField(1, extension))
+        val index = message(
+            stringField(1, "Example Store"),
+            stringField(3, "sha256/example-fingerprint"),
+            bytesField(101, list)
+        )
+
+        val parsed = ExtensionIndexParser.parse(index, "https://repo.example/index.pb")
+
+        assertEquals("Example Store", parsed.name)
+        assertEquals("sha256/example-fingerprint", parsed.signingKey)
+        assertEquals(1, parsed.extensions.size)
+        assertEquals("org.example.reader", parsed.extensions.single().packageName)
+        assertEquals("https://repo.example/app.apk", parsed.extensions.single().apkUrl)
+        assertEquals("Manga Source", parsed.extensions.single().sources.single().name)
+        assertEquals("en", parsed.extensions.single().sources.single().language)
+    }
+
+    @Test
+    fun rejectsNonHttpsRepositoryAndResourceUrls() {
+        val emptyList = message()
+        val validIndex = message(
+            stringField(1, "Example"),
+            stringField(3, "fingerprint"),
+            bytesField(101, emptyList)
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionIndexParser.parse(validIndex, "http://repo.example/index.pb")
+        }
+
+        val resources = message(stringField(1, "http://repo.example/app.apk"))
+        val extension = message(
+            stringField(1, "Extension"),
+            stringField(2, "org.example.extension"),
+            bytesField(3, resources),
+            varintField(5, 1),
+            stringField(6, "1")
+        )
+        val index = message(
+            stringField(1, "Example"),
+            stringField(3, "fingerprint"),
+            bytesField(101, message(bytesField(1, extension)))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionIndexParser.parse(index, "https://repo.example/index.pb")
+        }
+    }
+
+    @Test
+    fun rejectsTruncatedAndOversizedInput() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionIndexParser.parse(byteArrayOf(0x0A, 0x05, 0x41), "https://repo.example/index.pb")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionIndexParser.parse(ByteArray(ExtensionIndexParser.MAX_INDEX_BYTES + 1), "https://repo.example/index.pb")
+        }
+    }
+
+    private fun message(vararg fields: ByteArray): ByteArray =
+        fields.fold(ByteArrayOutputStream()) { out, field -> out.apply { write(field) } }.toByteArray()
+
+    private fun stringField(number: Int, value: String): ByteArray =
+        bytesField(number, value.toByteArray(Charsets.UTF_8))
+
+    private fun bytesField(number: Int, value: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeVarint(out, (number shl 3 or 2).toLong())
+        writeVarint(out, value.size.toLong())
+        out.write(value)
+        return out.toByteArray()
+    }
+
+    private fun varintField(number: Int, value: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeVarint(out, (number shl 3).toLong())
+        writeVarint(out, value)
+        return out.toByteArray()
+    }
+
+    private fun writeVarint(out: ByteArrayOutputStream, input: Long) {
+        var value = input
+        while (value and 0x7f.inv().toLong() != 0L) {
+            out.write(((value and 0x7f) or 0x80).toInt())
+            value = value ushr 7
+        }
+        out.write(value.toInt())
+    }
+}
