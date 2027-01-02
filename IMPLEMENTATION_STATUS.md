@@ -126,3 +126,13 @@
 - CI has now been created for the remote-list/parser-hardening batch: run `53270309723`, job `164969156961`, head `e786d9358cc23214b46a193060108af8e9455fcd`. Latest observed state: in progress, Android SDK setup; unit tests/lint/build/APK steps not yet run. Await this exact run before changing code again.
 
 - Latest poll of run `53270309723` / job `164969156961`: still `in_progress`; SDK setup and package installation completed, unit tests are currently running; lint/build/APK steps remain pending. Artifact list is empty until upload. Log retrieval while the job is active returned BlobNotFound (not a test failure); wait for completion before interpreting logs.
+
+
+## CC checkpoint — bounded repository fetch client (2027-01-02)
+- Run `53270309723`, job `164969156961`, head `e786d9358cc23214b46a193060108af8e9455fcd` completed successfully. Unit tests, Android lint, debug APK assembly, package verification, and artifact upload all passed.
+- Verified artifact `circle-ciel-debug-apk`, ID `18454422005`, size 19,235,063 bytes, ZIP SHA-256 `9be18004fa8cd67dfec7e550032b966427d25e1cc97c91991bded433b1afc473`. This artifact contains the remote-list parser and regression tests through `e786d93`; it does not include the new fetch client below.
+- Added `ExtensionRepositoryClient`: HTTPS-only bounded index/list fetch (4 MiB), 10-second connect and 15-second read timeouts, no cache, redirects disabled, HTTP status checks, explicit approval for external extension-list origins, and read-only metadata output. It never fetches extension APKs or executes code.
+- Fixed index field 102 handling so safe relative list paths are accepted and resolved against the repository URL; absolute HTTPS locations remain supported. Protocol-relative authorities, insecure schemes, credentials and fragments are rejected by URL validation.
+- Added tests for relative list paths and external-origin approval. The client uses API-23-compatible content-length access. It is not yet wired into a visible catalog UI.
+- Commits: `097319166f6d8a2735070334badfe298b1c0c98f` relative URL parser; `46c294f8115da6ffa9dda2760b961a5f48372bfd` repository fetch client; `b3b19114419bf5da18b90f2439f6f5502838008f` origin policy extraction; `81530167ba503570f82bdb784379acaf2044a740` origin/relative URL tests; `a4e220f5cf900bc407d7fa1ea033790e3f03d319` API 23 content-length compatibility.
+- CI for the new fetch-client batch is not yet visible in the commit workflow lookup. Do not claim this latest batch is built/tested. Next action: wait for latest-head CI, inspect logs, fix failures, rebuild and verify APK before integrating catalog UI.
