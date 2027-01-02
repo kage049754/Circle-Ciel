@@ -107,7 +107,7 @@ object ExtensionApkVerifier {
         val apiVersion = metadata.get(METADATA_EXTENSION_LIB)
             .toMetadataString()
         val displayName = metadata.getString(METADATA_NAME)?.trim()?.takeIf(String::isNotEmpty)
-        val contentWarning = metadata.get(METADATA_CONTENT_WARNING).toContentWarning()
+        val contentWarning = contentWarningFromMetadata(metadata.get(METADATA_CONTENT_WARNING))
         val signerFingerprints = signingCertificates(packageInfo)
             .map(::sha256Fingerprint)
             .toSet()
@@ -272,7 +272,7 @@ object ExtensionApkVerifier {
         else -> ""
     }
 
-    private fun Any?.toContentWarning(): ExtensionContentWarning = when (this) {
+    internal fun contentWarningFromMetadata(value: Any?): ExtensionContentWarning = when (value) {
         is Number -> when (toInt()) {
             0 -> ExtensionContentWarning.SAFE
             1 -> ExtensionContentWarning.MIXED
