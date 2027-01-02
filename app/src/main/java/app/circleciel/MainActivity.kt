@@ -1,8 +1,12 @@
 package app.circleciel
 
 import android.os.Bundle
+import android.content.Context
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,10 +80,14 @@ import app.circleciel.data.SavedSeriesEntity
 import app.circleciel.data.ReadingProgressEntity
 import app.circleciel.data.ChapterDownloadEntity
 import app.circleciel.data.DownloadPageEntity
+import app.circleciel.data.ExtensionStoreEntity
 import app.circleciel.download.DownloadScheduler
 import app.circleciel.download.ChapterDownloadWorker
 import app.circleciel.download.DownloadStorage
 import app.circleciel.extensions.catalog.ExtensionStoreManager
+import app.circleciel.extensions.catalog.ExtensionApkVerifier
+import app.circleciel.extensions.catalog.ExtensionApkVerificationException
+import app.circleciel.extensions.catalog.ExtensionCatalogEntry
 import app.circleciel.extensions.catalog.ExtensionStorePreview
 import app.circleciel.extensions.catalog.StoreSigningKeyChangedException
 import java.io.File
@@ -518,6 +526,46 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
     var busyStoreId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var inspectionResult by remember { mutableStateOf<String?>(null) }
+    var inspectionError by remember { mutableStateOf<String?>(null) }
+    var inspectionBusy by remember { mutableStateOf(false) }
+    var selectedInspectStore by remember { mutableStateOf<ExtensionStoreEntity?>(null) }
+    var selectedInspectEntry by remember { mutableStateOf<ExtensionCatalogEntry?>(null) }
+    val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val store = selectedInspectStore
+        val entry = selectedInspectEntry
+        if (uri != null && store != null && entry != null) {
+            scope.launch {
+                inspectionBusy = true
+                inspectionResult = null
+                inspectionError = null
+                var temporaryApk: File? = null
+                try {
+                    temporaryApk = copySelectedApkToCache(context, uri)
+                    val fileForInspection = temporaryApk
+                    val verified = withContext(Dispatchers.IO) {
+                        ExtensionApkVerifier.inspectAndVerify(
+                            fileForInspection,
+                            context.packageManager,
+                            entry,
+                            store.signingKeySha256
+                        )
+                    }
+                    inspectionResult = "Preflight passed: ${verified.displayName} · ${verified.versionName} · API ${verified.extensionApiVersion}. No installation or execution occurred."
+                } catch (failure: Exception) {
+                    inspectionError = failure.message ?: "APK preflight failed."
+                } finally {
+                    temporaryApk?.delete()
+                    selectedInspectStore = null
+                    selectedInspectEntry = null
+                    inspectionBusy = false
+                }
+            }
+        } else {
+            selectedInspectStore = null
+            selectedInspectEntry = null
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(Night),
@@ -591,6 +639,12 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
         notice?.let { message ->
             item { Text(message, color = Accent, fontSize = 12.sp, lineHeight = 17.sp) }
         }
+        inspectionResult?.let { message ->
+            item { Text(message, color = Accent, fontSize = 12.sp, lineHeight = 17.sp) }
+        }
+        inspectionError?.let { message ->
+            item { Text(message, color = Color(0xFFFF8A80), fontSize = 12.sp, lineHeight = 17.sp) }
+        }
         preview?.let { candidate ->
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
@@ -609,6 +663,16 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                             Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                                 Text(extension.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text("API ${extension.extensionLib} · v${extension.versionName} · ${extension.contentWarning.name} · ${extension.sources.size} sources", color = Muted, fontSize = 10.sp)
+                                TextButton(
+                                    enabled = !inspectionBusy && extension.extensionLib == "1.6",
+                                    onClick = {
+                                        selectedInspectStore = store
+                                        selectedInspectEntry = extension
+                                        inspectionResult = null
+                                        inspectionError = null
+                                        apkPicker.launch(arrayOf("application/vnd.android.package-archive"))
+                                    }
+                                ) { Text(if (inspectionBusy) "INSPECTING…" else "INSPECT LOCAL APK", color = Accent, fontSize = 10.sp) }
                             }
                         }
                         if (candidate.index.extensions.size > 8) {
@@ -732,7 +796,7 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
         }
         item {
             Text(
-                "Compatibility is metadata-only at this stage. Installing or running third-party extensions remains disabled until package-signature verification and an enforced execution boundary are implemented.",
+                "APK preflight inspects package metadata and compares signer fingerprints with the trusted store. It does not install, grant permissions to, or execute the selected APK. Extension runtime support remains disabled until a separate security boundary is implemented.",
                 color = Muted,
                 fontSize = 11.sp,
                 lineHeight = 16.sp
@@ -825,6 +889,46 @@ private fun formatStorageSize(bytes: Long): String = when {
     bytes >= 1024L * 1024L -> String.format(Locale.ROOT, "%.1f MB", bytes.toDouble() / (1024L * 1024L))
     bytes >= 1024L -> String.format(Locale.ROOT, "%.1f KB", bytes.toDouble() / 1024L)
     else -> "$bytes B"
+}
+
+private suspend fun copySelectedApkToCache(context: Context, uri: Uri): File = withContext(Dispatchers.IO) {
+    val directory = File(context.cacheDir, "extension-apk-preflight")
+    if (!directory.exists() && !directory.mkdirs()) {
+        throw java.io.IOException("Unable to create temporary APK inspection storage.")
+    }
+    val target = File.createTempFile("candidate-", ".apk", directory)
+    try {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw java.io.IOException("The selected APK could not be opened.")
+        input.use { source ->
+            target.outputStream().buffered().use { output ->
+                val buffer = ByteArray(16 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = source.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > ExtensionApkVerifier.MAX_APK_BYTES) {
+                        throw ExtensionApkVerificationException(
+                            app.circleciel.extensions.catalog.ExtensionApkFailureCode.APK_TOO_LARGE,
+                            "The APK exceeds the 100 MB inspection limit."
+                        )
+                    }
+                    output.write(buffer, 0, count)
+                }
+            }
+        }
+        if (target.length() == 0L) {
+            throw ExtensionApkVerificationException(
+                app.circleciel.extensions.catalog.ExtensionApkFailureCode.INVALID_FILE,
+                "The selected APK is empty."
+            )
+        }
+        target
+    } catch (failure: Exception) {
+        target.delete()
+        throw failure
+    }
 }
 
 @Composable
