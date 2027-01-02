@@ -76,7 +76,6 @@ import app.circleciel.data.SavedSeriesEntity
 import app.circleciel.data.ReadingProgressEntity
 import app.circleciel.data.ChapterDownloadEntity
 import app.circleciel.data.DownloadPageEntity
-import app.circleciel.data.ExtensionStoreEntity
 import app.circleciel.download.DownloadScheduler
 import app.circleciel.download.ChapterDownloadWorker
 import app.circleciel.download.DownloadStorage
