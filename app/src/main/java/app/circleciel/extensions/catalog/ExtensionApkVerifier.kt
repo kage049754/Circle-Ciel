@@ -79,22 +79,7 @@ object ExtensionApkVerifier {
         expected: ExtensionCatalogEntry,
         pinnedStoreFingerprint: String
     ): VerifiedExtensionApk {
-        if (!apkFile.isFile || !apkFile.name.endsWith(".apk", ignoreCase = true)) {
-            fail(ExtensionApkFailureCode.INVALID_FILE, "The selected file is not an APK.")
-        }
-        val fileBytes = try {
-            apkFile.length()
-        } catch (failure: SecurityException) {
-            throw ExtensionApkVerificationException(
-                ExtensionApkFailureCode.INVALID_FILE,
-                "The APK file cannot be accessed.",
-                failure
-            )
-        }
-        if (fileBytes <= 0L) fail(ExtensionApkFailureCode.INVALID_FILE, "The APK file is empty.")
-        if (fileBytes > MAX_APK_BYTES) {
-            fail(ExtensionApkFailureCode.APK_TOO_LARGE, "The APK exceeds the 100 MB inspection limit.")
-        }
+        validateApkFile(apkFile)
 
         val packageInfo = try {
             getArchivePackageInfo(packageManager, apkFile)
@@ -139,6 +124,25 @@ object ExtensionApkVerifier {
             signerSha256Fingerprints = signerFingerprints
         )
         return verifyMetadata(expected, pinnedStoreFingerprint, inspected)
+    }
+
+    internal fun validateApkFile(apkFile: File) {
+        if (!apkFile.isFile || !apkFile.name.endsWith(".apk", ignoreCase = true)) {
+            fail(ExtensionApkFailureCode.INVALID_FILE, "The selected file is not an APK.")
+        }
+        val fileBytes = try {
+            apkFile.length()
+        } catch (failure: SecurityException) {
+            throw ExtensionApkVerificationException(
+                ExtensionApkFailureCode.INVALID_FILE,
+                "The APK file cannot be accessed.",
+                failure
+            )
+        }
+        if (fileBytes <= 0L) fail(ExtensionApkFailureCode.INVALID_FILE, "The APK file is empty.")
+        if (fileBytes > MAX_APK_BYTES) {
+            fail(ExtensionApkFailureCode.APK_TOO_LARGE, "The APK exceeds the 100 MB inspection limit.")
+        }
     }
 
     /**
@@ -268,10 +272,14 @@ object ExtensionApkVerifier {
         else -> ""
     }
 
-    private fun Any?.toContentWarning(): ExtensionContentWarning = when ((this as? Number)?.toInt()) {
-        1 -> ExtensionContentWarning.MIXED
-        2 -> ExtensionContentWarning.NSFW
-        else -> ExtensionContentWarning.SAFE
+    private fun Any?.toContentWarning(): ExtensionContentWarning = when (this) {
+        is Number -> when (toInt()) {
+            0 -> ExtensionContentWarning.SAFE
+            1 -> ExtensionContentWarning.MIXED
+            2 -> ExtensionContentWarning.NSFW
+            else -> ExtensionContentWarning.MIXED
+        }
+        else -> ExtensionContentWarning.MIXED
     }
 
     private fun fail(code: ExtensionApkFailureCode, message: String): Nothing {
