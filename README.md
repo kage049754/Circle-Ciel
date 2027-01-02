@@ -15,13 +15,13 @@ Discover series from supported sources, organize a local library, read chapters 
 - Vertical chapter reader streams pages and restores saved reading position.
 - WorkManager download queue supports bounded concurrency, pause/resume/retry/remove, persistent progress, and offline chapter entry.
 - Downloads displays app-private storage usage; offline page paths are checked against the managed storage root before reading or deletion.
-- P3 extension work has a bounded, read-only Tachiyomix protobuf index parser and a documented compatibility/security contract. It does not install or execute extensions.
+- P3 extension work has a bounded Tachiyomix protobuf index/list parser and an HTTPS-only repository metadata fetch client with explicit external-origin approval. It does not download, install, or execute extensions.
 - MangaDex attribution and scanlation-group credit are retained. MangaDex-powered content cannot be monetized with ads or paid services.
 
 ## Verification status
 - Main-branch CI has passed unit tests, Android lint, debug APK assembly, package metadata verification, and artifact upload for the P2 implementation.
 - Physical-device verification of install/launch, downloads, process-death recovery, network-loss recovery, and airplane-mode reading remains outstanding.
-- Extension index parser tests and a new APK build are pending the current GitHub Actions run. No extension runtime compatibility is claimed.
+- Parser-only revision through commit `e786d93` passed CI and produced artifact `18454422005` (19.24 MB). The newer repository fetch-client batch is awaiting its own CI result. No extension runtime compatibility is claimed.
 
 ## Technology
 Kotlin, Jetpack Compose, Android Gradle Plugin 8.13.2, Kotlin 2.2.21, Gradle 8.13, JDK 17, compile/target SDK 36, min SDK 23. CI installs pinned Gradle 8.13 directly; the standard wrapper launcher/JAR remains outstanding.
