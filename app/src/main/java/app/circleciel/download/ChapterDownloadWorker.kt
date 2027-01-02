@@ -51,7 +51,7 @@ class ChapterDownloadWorker(
                 dao.updateStatus(chapterId, STATUS_FAILED)
                 return Result.failure()
             }
-            storedPages.forEach { page ->
+            for (page in storedPages) {
                 dao.updatePageUrl(page.id, refreshedByIndex.getValue(page.pageIndex).imageUrl)
             }
             val pages = storedPages.map { page ->
