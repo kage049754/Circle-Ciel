@@ -686,7 +686,13 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                         Text("Signing-key SHA-256 fingerprint", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(candidate.index.signingKeySha256.chunked(4).joinToString(" "), color = Color.White, fontSize = 10.sp, lineHeight = 15.sp)
                         Text(
-                            "Trusting stores only saves this fingerprint. Extension packages are not downloaded, installed, or executed.",
+                            "FIRST-USE TRUST WARNING: this fingerprint is advertised by the same store response you are previewing. HTTPS protects the connection but does not independently prove that this key belongs to the store owner. Compare it with a fingerprint published through an independent official channel before trusting it.",
+                            color = Color(0xFFFFCC80),
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp
+                        )
+                        Text(
+                            "Trusting stores only pins this fingerprint for future checks. Extension packages are not downloaded, installed, or executed.",
                             color = Muted,
                             fontSize = 11.sp,
                             lineHeight = 16.sp
