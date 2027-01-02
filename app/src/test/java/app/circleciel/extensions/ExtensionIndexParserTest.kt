@@ -115,6 +115,14 @@ class ExtensionIndexParserTest {
     }
 
     @Test
+    fun rejectsOverflowingProtobufVarints() {
+        val malformedTag = ByteArray(10) { 0xff.toByte() }.also { it[9] = 0x02 }
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionIndexParser.parse(malformedTag, "https://repo.example/index.pb")
+        }
+    }
+
+    @Test
     fun rejectsTruncatedAndOversizedInput() {
         assertThrows(IllegalArgumentException::class.java) {
             ExtensionIndexParser.parse(byteArrayOf(0x0A, 0x05, 0x41), "https://repo.example/index.pb")
