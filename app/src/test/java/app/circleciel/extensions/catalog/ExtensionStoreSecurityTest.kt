@@ -58,6 +58,27 @@ class ExtensionStoreSecurityTest {
     }
 
     @Test
+    fun normalizesFingerprintToLowercaseAndRejectsMalformedValues() {
+        assertEquals("a".repeat(64), ExtensionStoreSecurity.normalizeFingerprint("A".repeat(64)))
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionStoreSecurity.normalizeFingerprint("not-a-fingerprint")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionStoreSecurity.normalizeFingerprint("g".repeat(64))
+        }
+    }
+
+    @Test
+    fun trustEvaluationRejectsMalformedPinnedOrObservedFingerprints() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionStoreSecurity.evaluateTrust("malformed", fingerprint)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionStoreSecurity.evaluateTrust(fingerprint, "malformed")
+        }
+    }
+
+    @Test
     fun storeIdentityIsDeterministicForTheSameIndexUrl() {
         assertEquals(
             ExtensionStoreSecurity.storeId("https://example.org/index.pb"),
