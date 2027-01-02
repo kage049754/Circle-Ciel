@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
@@ -79,7 +80,6 @@ import app.circleciel.download.DownloadScheduler
 import app.circleciel.download.ChapterDownloadWorker
 import app.circleciel.download.DownloadStorage
 import app.circleciel.extensions.ExtensionRepositoryClient
-import app.circleciel.extensions.ExtensionIndexParser
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.flow.collect
@@ -171,7 +171,7 @@ private fun ExtensionsScreen() {
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         label = { Text("Repository index HTTPS URL") },
-                        placeholder = { Text("https://example.org/index.min.json") },
+                        placeholder = { Text("https://example.org/index.pb") },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                             focusedBorderColor = Accent, unfocusedBorderColor = Muted,
