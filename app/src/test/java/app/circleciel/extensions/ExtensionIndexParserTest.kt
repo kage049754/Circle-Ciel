@@ -105,7 +105,7 @@ class ExtensionIndexParserTest {
 
     private fun writeVarint(out: ByteArrayOutputStream, input: Long) {
         var value = input
-        while (value and 0x7f.inv().toLong() != 0L) {
+        while ((value and 0x7f.inv().toLong()) != 0L) {
             out.write(((value and 0x7f) or 0x80).toInt())
             value = value ushr 7
         }
