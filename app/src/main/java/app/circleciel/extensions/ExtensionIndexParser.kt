@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets
 object ExtensionIndexParser {
     const val MAX_INDEX_BYTES = 4 * 1024 * 1024
     const val MAX_EXTENSIONS = 20_000
-    private const val MAX_FIELD_BYTES = 256 * 1024
+    private const val MAX_FIELD_BYTES = MAX_INDEX_BYTES
     private const val MAX_STRING_BYTES = 16 * 1024
 
     data class Index(
