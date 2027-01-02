@@ -145,6 +145,21 @@ class ExtensionIndexParserTest {
     }
 
     @Test
+    fun rejectsContentWarningValuesThatOverflowInt() {
+        val extension = message(
+            stringField(1, "Bad warning"),
+            stringField(2, "org.example.badwarning"),
+            bytesField(3, message(stringField(1, "https://cdn.example/bad.apk"))),
+            varintField(5, 1),
+            stringField(6, "1"),
+            varintField(7, 4_294_967_297L)
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionIndexParser.parseRemoteExtensionList(message(bytesField(1, extension)))
+        }
+    }
+
+    @Test
     fun rejectsOverflowingProtobufVarints() {
         val malformedTag = ByteArray(10) { 0xff.toByte() }.also { it[9] = 0x02 }
         assertThrows(IllegalArgumentException::class.java) {
