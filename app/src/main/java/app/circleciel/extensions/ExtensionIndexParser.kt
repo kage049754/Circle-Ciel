@@ -161,7 +161,11 @@ object ExtensionIndexParser {
                 4 -> extensionLib = reader.string(wire)
                 5 -> versionCode = reader.varint(wire)
                 6 -> versionName = reader.string(wire)
-                7 -> warning = reader.varint(wire).toInt()
+                7 -> {
+                    val rawWarning = reader.varint(wire)
+                    require(rawWarning in 0L..3L) { "An extension entry has an unknown content-warning value." }
+                    warning = rawWarning.toInt()
+                }
                 8 -> {
                     require(sources.size < 2_000) { "An extension declares too many sources." }
                     sources += parseSource(reader.bytes(wire))
