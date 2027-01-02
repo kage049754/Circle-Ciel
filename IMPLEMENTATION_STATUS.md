@@ -103,3 +103,11 @@
 - Latest-head CI for gzip + regression tests: run `53269812561`, job `164967546544`; observed in progress at Gradle setup. Earlier run `53269665298` passed unit tests and Android lint; APK assembly was still in progress and that run predates gzip support. No final APK verification is claimed yet.
 
 - Earlier parser revision CI evidence: runs `53269635406` (head `6ff903a`) and `53269665298` (head `41e50d1`) both completed unit tests, Android lint, debug APK assembly, APK package verification, and artifact upload successfully. Artifacts: `18454750387` (19,233,032 bytes; SHA-256 `b2a64221db5e8cdff39078322f3013983c4bdefcc6c0b073443e2bec522bfd2f`) and `18454765586` (19,233,037 bytes; SHA-256 `680c6d0f7c841abbe91de31bb46e84ea4eb79f86eb26fefbc9ac760361099920`). Both are pre-gzip parser revisions and do not verify the latest gzip code.
+
+
+## CC resume — latest verified build (2027-01-02)
+- Current main head after status/docs updates: `bc147996e1206c1552b7777d967bb7358cfa14c3`.
+- Latest gzip-enabled app-code CI: run `53269812561`, job `164967546544`, head `cdc710547f29dab716806cc1f5b9d6b9955cdb95`; **completed successfully**. Unit tests, Android lint, assembleDebug, APK verification, artifact upload, and cleanup steps all passed.
+- Verified artifact: `circle-ciel-debug-apk`, ID `18453289253`, size 19,233,777 bytes, SHA-256 `22cb083b6b73ccb4907e775960accdc3a0eab12645ab8a187618808cdf864ce2`; expires 2027-01-16. The build contains the gzip-enabled parser and regression tests. Later commits through `bc147996` update documentation only, so they do not change the verified app binary.
+- P3 parser now has green unit tests/lint/build/APK verification. No APK install or physical-device verification is claimed.
+- Next task: define and document the exact Tachiyomix 1.6 compatibility/device/API gate and required host capabilities; then implement remote extension-list loading with origin validation and bounded decompression, before considering install/update lifecycle. No third-party extension execution until a real isolation model is designed and verified.
