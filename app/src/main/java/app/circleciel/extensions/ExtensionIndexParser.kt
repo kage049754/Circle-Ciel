@@ -79,7 +79,7 @@ object ExtensionIndexParser {
                 }
                 102 -> {
                     require(!sawList && extensions.isEmpty()) { "The index declares conflicting extension-list sources." }
-                    listUrl = reader.string(wire).also { requireHttps(it, "Extension-list URL") }
+                    listUrl = reader.string(wire).also(::validateDeclaredListLocation)
                 }
                 else -> reader.skip(wire)
             }
@@ -248,6 +248,19 @@ object ExtensionIndexParser {
         val resolved = base.resolve(declared).normalize().toString()
         requireHttps(resolved, "Resolved extension-list URL")
         return resolved
+    }
+
+    private fun validateDeclaredListLocation(value: String) {
+        require(value.isNotBlank()) { "The extension-list URL is empty." }
+        val uri = runCatching { URI(value) }.getOrNull()
+            ?: throw IllegalArgumentException("The extension-list URL is invalid.")
+        if (uri.isAbsolute) {
+            requireHttps(value, "Extension-list URL")
+        } else {
+            require(uri.rawAuthority == null && uri.userInfo == null && uri.fragment == null) {
+                "A relative extension-list URL cannot contain an authority or fragment."
+            }
+        }
     }
 
     private fun requireHttps(value: String, label: String) {
