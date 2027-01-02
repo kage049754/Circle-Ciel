@@ -1,9 +1,12 @@
 package app.circleciel.extensions
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.net.URI
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
+import java.util.zip.GZIPInputStream
 
 /**
  * Bounded, read-only decoder for the Tachiyomix extension-store index protobuf.
@@ -51,7 +54,8 @@ object ExtensionIndexParser {
         require(bytes.size <= MAX_INDEX_BYTES) { "The extension index exceeds the 4 MiB limit." }
         requireHttps(repositoryUrl, "Repository URL")
 
-        val reader = ProtoReader(bytes)
+        val payload = decompressIfGzip(bytes)
+        val reader = ProtoReader(payload)
         var name = ""
         var badge = ""
         var signingKey = ""
@@ -85,6 +89,29 @@ object ExtensionIndexParser {
         require(signingKey.isNotBlank()) { "The repository index has no signing-key fingerprint." }
         require(sawList || !listUrl.isNullOrBlank()) { "The repository index has no extension list." }
         return Index(name, badge, signingKey, icon, listUrl, extensions)
+    }
+
+    private fun decompressIfGzip(bytes: ByteArray): ByteArray {
+        val isGzip = bytes.size >= 2 &&
+            (bytes[0].toInt() and 0xff) == 0x1f &&
+            (bytes[1].toInt() and 0xff) == 0x8b
+        if (!isGzip) return bytes
+
+        val output = ByteArrayOutputStream()
+        GZIPInputStream(ByteArrayInputStream(bytes)).use { gzip ->
+            val buffer = ByteArray(8 * 1024)
+            while (true) {
+                val count = gzip.read(buffer)
+                if (count < 0) break
+                require(output.size() + count <= MAX_INDEX_BYTES) {
+                    "The decompressed extension index exceeds the 4 MiB limit."
+                }
+                output.write(buffer, 0, count)
+            }
+        }
+        return output.toByteArray().also {
+            require(it.isNotEmpty()) { "The decompressed extension index is empty." }
+        }
     }
 
     private fun parseExtensionList(bytes: ByteArray): List<Extension> {
