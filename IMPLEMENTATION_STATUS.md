@@ -111,3 +111,14 @@
 - Verified artifact: `circle-ciel-debug-apk`, ID `18453289253`, size 19,233,777 bytes, SHA-256 `22cb083b6b73ccb4907e775960accdc3a0eab12645ab8a187618808cdf864ce2`; expires 2027-01-16. The build contains the gzip-enabled parser and regression tests. Later commits through `bc147996` update documentation only, so they do not change the verified app binary.
 - P3 parser now has green unit tests/lint/build/APK verification. No APK install or physical-device verification is claimed.
 - Next task: define and document the exact Tachiyomix 1.6 compatibility/device/API gate and required host capabilities; then implement remote extension-list loading with origin validation and bounded decompression, before considering install/update lifecycle. No third-party extension execution until a real isolation model is designed and verified.
+
+
+## CC session checkpoint — remote extension-list parser (2027-01-02)
+- Latest main app-code commit: `e786d9358cc23214b46a193060108af8e9455fcd`.
+- Added bounded parsing for separately hosted Tachiyomix `ExtensionList` protobuf payloads, plain or gzip compressed; 4 MiB compressed/decompressed bounds and 20,000-entry limit reuse the index parser.
+- Added HTTPS-only relative/absolute extension-list URL resolution. External HTTPS origins are allowed as declared metadata, but the caller must preserve/display both origins and enforce a redirect policy before fetching. No HTTP fetcher or install flow is implemented.
+- Hardened protobuf tag/varint overflow handling and rejected content-warning values that overflow Int; source IDs must be non-negative.
+- Added regression tests for plain/gzip remote lists, URL resolution and insecure URLs, varint overflow, and content-warning integer overflow.
+- Commits: `126fdc100290f75be7b3dbe61a48deff603846da` remote-list parser; `c000c6c8c5861d662a375891a102823dd0818ef4` remote-list tests; `085f68ac3e42940eff2ab92d2726edfd6b0d6b45` varint hardening; `1ce71d8b7b3179bdd89d4bc94cdaa8817120cd89` varint regression test; `40cc235b53d9680a4800f142ec6c7f96c236241e` URL resolution; `52f36453e55e1e32cb211918c6d606586a398c8b` URL tests; `b0f6bc57765f6a3cf3872bbaefeac195980ead95` content-warning overflow fix; `e786d9358cc23214b46a193060108af8e9455fcd` regression test.
+- CI lookup for the latest head returned no associated workflow run yet. Do not treat these changes as built/tested. Previous gzip-only parser build remains green (run `53269812561`, artifact `18453289253`), but predates this batch.
+- Next action: obtain actual CI run for `e786d93`, inspect unit-test/lint/build logs, fix any failure and rebuild. After green CI, build the HTTP fetcher with explicit redirect-origin policy and request/response size/time limits.
