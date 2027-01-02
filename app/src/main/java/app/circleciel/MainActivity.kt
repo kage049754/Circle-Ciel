@@ -664,16 +664,6 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                             Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                                 Text(extension.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text("API ${extension.extensionLib} · v${extension.versionName} · ${extension.contentWarning.name} · ${extension.sources.size} sources", color = Muted, fontSize = 10.sp)
-                                TextButton(
-                                    enabled = !inspectionBusy && extension.extensionLib == "1.6",
-                                    onClick = {
-                                        selectedInspectStore = store
-                                        selectedInspectEntry = extension
-                                        inspectionResult = null
-                                        inspectionError = null
-                                        apkPicker.launch(arrayOf("application/vnd.android.package-archive"))
-                                    }
-                                ) { Text(if (inspectionBusy) "INSPECTING…" else "INSPECT LOCAL APK", color = Accent, fontSize = 10.sp) }
                             }
                         }
                         if (candidate.index.extensions.size > 8) {
@@ -744,6 +734,16 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                             Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                                 Text(extension.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text("API ${extension.extensionLib} · v${extension.versionName} · ${extension.contentWarning.name} · ${extension.sources.size} sources", color = Muted, fontSize = 10.sp)
+                                TextButton(
+                                    enabled = !inspectionBusy && extension.extensionLib == "1.6",
+                                    onClick = {
+                                        selectedInspectStore = store
+                                        selectedInspectEntry = extension
+                                        inspectionResult = null
+                                        inspectionError = null
+                                        apkPicker.launch(arrayOf("application/vnd.android.package-archive"))
+                                    }
+                                ) { Text(if (inspectionBusy) "INSPECTING…" else "INSPECT LOCAL APK", color = Accent, fontSize = 10.sp) }
                             }
                         }
                         if (catalog.extensions.size > 12) {
