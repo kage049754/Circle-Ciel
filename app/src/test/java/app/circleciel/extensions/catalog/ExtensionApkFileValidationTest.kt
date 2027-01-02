@@ -47,6 +47,7 @@ class ExtensionApkFileValidationTest {
         assertEquals(ExtensionContentWarning.MIXED, ExtensionApkVerifier.contentWarningFromMetadata(1))
         assertEquals(ExtensionContentWarning.NSFW, ExtensionApkVerifier.contentWarningFromMetadata(2))
         assertEquals(ExtensionContentWarning.MIXED, ExtensionApkVerifier.contentWarningFromMetadata(3))
+        assertEquals(ExtensionContentWarning.MIXED, ExtensionApkVerifier.contentWarningFromMetadata(0.5))
         assertEquals(ExtensionContentWarning.MIXED, ExtensionApkVerifier.contentWarningFromMetadata(null))
         assertEquals(ExtensionContentWarning.MIXED, ExtensionApkVerifier.contentWarningFromMetadata("unknown"))
     }
