@@ -542,6 +542,14 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                 inspectionError = null
                 var temporaryApk: File? = null
                 try {
+                    val currentStore = dao.getStore(store.storeId)
+                    if (
+                        currentStore == null ||
+                        currentStore.repositoryUrl != store.repositoryUrl ||
+                        !currentStore.signingKeySha256.equals(store.signingKeySha256, ignoreCase = true)
+                    ) {
+                        throw IllegalStateException("This store was removed or its trusted fingerprint changed. Refresh the store and retry.")
+                    }
                     val fileForInspection = copySelectedApkToCache(context, uri)
                     temporaryApk = fileForInspection
                     val verified = withContext(Dispatchers.IO) {
@@ -549,7 +557,7 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                             fileForInspection,
                             context.packageManager,
                             entry,
-                            store.signingKeySha256
+                            currentStore.signingKeySha256
                         )
                     }
                     inspectionResult = "Preflight passed: ${verified.displayName} · ${verified.versionName} · API ${verified.extensionApiVersion}. No installation or execution occurred."
@@ -735,7 +743,7 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                                 Text(extension.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text("API ${extension.extensionLib} · v${extension.versionName} · ${extension.contentWarning.name} · ${extension.sources.size} sources", color = Muted, fontSize = 10.sp)
                                 TextButton(
-                                    enabled = !inspectionBusy && extension.extensionLib == "1.6",
+                                    enabled = !inspectionBusy && busyStoreId == null && extension.extensionLib == "1.6",
                                     onClick = {
                                         selectedInspectStore = store
                                         selectedInspectEntry = extension
