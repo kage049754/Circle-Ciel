@@ -90,7 +90,8 @@ Target low-end Android phones and tablets. Bound image decode size, prefetch dis
 ## 11. Mihon-style extension compatibility — researched constraints (2027-01-01)
 - Current Mihon stable reference inspected: v0.21.3 (released 2026-10-25). Its release notes state that this is the final major version supporting Tachiyomi 1.4 extensions; the next update is planned to drop that legacy format. Circle Ciel will target the maintained Tachiyomix 1.6 API first, not promise Tachiyomi 1.4 compatibility.
 - Tachiyomix 1.6 extension packages declare the `tachiyomi.extension` feature and metadata including `tachiyomix.name`, `tachiyomix.contentWarning`, `tachiyomix.extensionLib`, and `tachiyomi.extension.class`.
-- Tachiyomix 1.6 host requirements list minSdk 26, Kotlin 2.4.0, coroutines 1.11.0, kotlinx.serialization 1.11.0, OkHttp 5.5.0, jsoup 1.23.1, and Injekt. The current Circle Ciel base app is minSdk 23 / Kotlin 2.2.21, so it is not currently a Tachiyomix 1.6 runtime host. Preserve API 23 for core reading; gate any 1.6 execution to a verified API 26+ compatibility path or explicitly revise the minSdk only after a product decision. Do not silently advertise 1.6 support before dependency and device tests pass.
+- Tachiyomix **1.6.0** is the stable compatibility target for the first extension runtime work. Its tagged README lists Kotlin 2.4.0, coroutines 1.10.2, kotlinx.serialization 1.7.3, OkHttp 5.4.0, jsoup 1.22.2, and Injekt commit `91edab2317`; its tagged library build config sets minSdk 21. The 1.6 README does not impose the 1.7 host's minSdk 26 requirement. Circle Ciel currently uses minSdk 23 / Kotlin 2.2.21 and does not yet meet the documented 1.6 dependency set, so runtime compatibility is still unverified. Preserve API 23 for core reading while evaluating a compatible 1.6 runtime/dependency boundary; do not advertise extension execution until dependency and real-device tests pass.
+- Upstream `main` has moved to **1.7.0-pr1**. Its current README specifies minSdk 26, Kotlin 2.4.21, coroutines 1.11.0, serialization 1.13.0, OkHttp 5.5.1, and jsoup 1.24.1. Those requirements apply to the 1.7 prerelease, not to Tachiyomix 1.6.0. Circle Ciel will not treat the prerelease as its initial supported runtime.
 - Mihon documents third-party extensions as untrusted software with full access to the app. A same-process classloader is not a sandbox. Circle Ciel must not describe in-process extension loading as isolated. Before executing third-party code, define the threat model, IPC boundary, file/credential capabilities, repository trust binding, signing checks, user consent, and uninstall/update rollback.
 - Start P3 with a read-only store-index parser and metadata/compatibility inspector. Treat repository index files and package metadata as untrusted input; enforce HTTPS, size limits, protobuf parse limits, package/signature consistency, source-store binding, version checks, and content-rating policy. Do not install or load extensions until those checks and the runtime boundary are implemented.
 - Extension stores are third-party, not Mihon-endorsed. Store attribution and origin must remain visible. Follow the v0.21 change that updates must come from the store that supplied the installed extension.
@@ -99,3 +100,25 @@ Target low-end Android phones and tablets. Bound image decode size, prefetch dis
   - Mihon extension FAQ/security warning: https://mihon.app/docs/faq/browse/extensions
   - Tachiyomix 1.6 stub/API requirements and manifest metadata: https://github.com/mihonapp/tachiyomix
   - Keiyoushi extension-source API and setup docs: https://github.com/keiyoushi/extensions-source
+
+
+## 12. P3 implementation boundary
+The first P3 slice is a read-only Tachiyomix store-index parser. Its protobuf schema was compared with upstream `mihonapp/tachiyomix/index/index.proto` (blob `cbc5cfbc807bd9ddb1dab3a2f651263fa0e1eb83`). It accepts protobuf or the protobuf JSON equivalent, with optional gzip compression, applies strict size/field/URL/package validation, and returns metadata only. It does not install packages or load code.
+
+P3 now also includes HTTPS store preview/retrieval, explicit first-use trust-on-first-use (TOFU) fingerprint pinning, key-change rejection on refresh, a user-managed store/catalog screen, and local APK metadata preflight. TOFU is not independent identity proof: the first advertised fingerprint must be compared with a separate trusted channel before approval. The APK preflight compares package/version/API/content-warning metadata and APK signer certificate fingerprints with the catalog and pinned key. It remains a read-only check; it does not install, grant permissions, or execute the APK.
+
+
+### Live catalog compatibility spot-check
+A read-only inspection of the current Keiyoushi JSON index found 1,842 extensions and 2,965 sources. The catalog includes source home-page metadata using `smb://127.0.0.1` and up to 17 mirror URLs for a source. The parser therefore permits SMB only for the non-fetching `homeUrl` metadata field and allows up to 32 HTTPS/HTTP mirrors; APK, icon, store, and extension-list fetch URLs remain HTTPS-only. This was a metadata spot-check, not a download/install/runtime test.
+
+
+### P3 store trust and retrieval
+- Extension stores are persisted in Room v3 with a pinned SHA-256 signing-key fingerprint and unique HTTPS index URL.
+- Store preview is read-only. The user must explicitly trust the observed fingerprint before a store is saved.
+- Refresh compares the current fingerprint with the pinned value and blocks if it changes. No automatic key rotation.
+- Index retrieval is HTTPS-only, manually follows at most three HTTPS redirects, applies connect/read timeouts, and caps response bytes before parsing.
+- This layer does not download APKs, install packages, verify APK signing certificates, or execute extension code.
+
+
+### APK preflight verifier
+The APK inspection layer reads package metadata with PackageManager and compares package ID, version code/name, the Tachiyomix extension feature, source-class metadata, API version, content warning, and SHA-256 signer fingerprints with a catalog entry and pinned store key. It is a read-only preflight: it does not install, grant permissions to, or execute the APK. API 28+ reads signing certificate history when there is one signer and current content signers for multi-signer packages; API 23–27 uses the legacy signature field. It does not claim to sandbox extensions or provide runtime compatibility.

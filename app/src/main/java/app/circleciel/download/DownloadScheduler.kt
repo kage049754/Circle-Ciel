@@ -63,7 +63,7 @@ object DownloadScheduler {
     suspend fun remove(context: Context, chapterId: String) {
         cancelAndAwait(context, chapterId)
         val dao = CircleCielDatabase.getInstance(context).downloadDao()
-        dao.getPages(chapterId).forEach { page ->
+        for (page in dao.getPages(chapterId)) {
             page.localPath?.let { path -> DownloadStorage.deleteManagedFile(context.filesDir, path) }
         }
         DownloadStorage.deleteChapterDirectory(context.filesDir, chapterId)

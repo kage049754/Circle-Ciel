@@ -26,13 +26,16 @@ Deliver working vertical slices. Prioritize a usable reader over broad feature c
 **Exit:** downloaded chapters work in airplane mode; library/progress survive restart.
 
 ## P3 — Extension platform
-- [ ] Read-only extension-store index parser (current Mihon ecosystem uses protobuf `index.pb`); validate HTTPS origin, input size, parse limits, metadata, package identity, and version.
-- [ ] Define a maintained compatibility target: Tachiyomix 1.6 first; do not target legacy Tachiyomi 1.4 as a long-term promise.
-- [ ] Preserve core minSdk 23. Gate any Tachiyomix 1.6 execution to a verified API 26+ path; current Kotlin/dependency versions do not yet satisfy the 1.6 host requirements.
+- [x] Read-only Tachiyomix store-index parser for protobuf and protobuf-JSON indexes, including gzip, field/URL/package validation, and bounded input/entry limits. Schema checked against upstream `index/index.proto`.
+- [x] Define the initial compatibility target as Tachiyomix 1.6.0; keep Tachiyomi 1.4 and Tachiyomix 1.7 prerelease outside the initial support claim. Document the differing 1.6.0 and 1.7.0-pr1 host requirements.
+- [x] HTTPS store preview/retrieval, user-managed trusted stores, visible advertised SHA-256 fingerprints, explicit TOFU approval, and refresh rejection on key changes. First-use trust is not proof of store-owner identity; verify the key through an independent channel.
+- [x] Read-only local APK preflight: inspect Android package metadata, declared extension feature/source class, package/version/API/content warning, and APK signer certificate fingerprints against the selected catalog entry and pinned store key. Do not install or execute.
+- [x] Search the stored catalog by extension name, package, source name, and language; expose preflight only on entries from a saved trusted store.
+- [ ] Build a compatible Tachiyomix 1.6 host dependency set while preserving core minSdk 23; establish runtime eligibility without silently raising the app minimum.
 - [ ] Extension install/update/uninstall lifecycle with repository-origin binding, signature checks, explicit user consent, rollback, and clear unsupported-version messaging.
 - [ ] Design and test a real security boundary before loading third-party code. Same-process extension loading is not sandboxed; do not claim isolation without an enforced IPC/process capability model.
 - [ ] Compatibility tests against real, permitted extensions and an explicit version/device matrix.
-- [ ] Permission review, trust metadata, diagnostics, content-rating policy, and safe failure handling.
+- [ ] Permission review, independent TOFU/key-verification guidance, diagnostics, content-rating policy, and safe failure handling.
 **Exit:** documented compatibility matrix and verified supported extensions. Universal compatibility is not a release claim.
 
 ## P4 — Complete reader product
