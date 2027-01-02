@@ -521,6 +521,7 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
     val stores by dao.observeStores().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var repositoryUrl by remember { mutableStateOf("") }
+    var extensionSearch by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf<ExtensionStorePreview?>(null) }
     var catalogByStore by remember { mutableStateOf<Map<String, app.circleciel.extensions.catalog.ExtensionStoreIndex>>(emptyMap()) }
     var loading by remember { mutableStateOf(false) }
@@ -738,7 +739,40 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                     Text("Last checked · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(store.lastCheckedAt))}", color = Muted, fontSize = 10.sp)
                     catalogByStore[store.storeId]?.let { catalog ->
                         Text("CATALOG · ${catalog.extensions.size} ENTRIES", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        catalog.extensions.take(12).forEach { extension ->
+                        OutlinedTextField(
+                            value = extensionSearch,
+                            onValueChange = { extensionSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Search extension, package, source, or language") },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedBorderColor = Accent,
+                                unfocusedBorderColor = Muted,
+                                focusedLabelColor = Accent,
+                                unfocusedLabelColor = Muted,
+                                cursorColor = Accent
+                            )
+                        )
+                        val query = extensionSearch.trim()
+                        val matches = remember(catalog, query) {
+                            if (query.isEmpty()) {
+                                catalog.extensions
+                            } else {
+                                catalog.extensions.filter { extension ->
+                                    extension.name.contains(query, ignoreCase = true) ||
+                                        extension.packageName.contains(query, ignoreCase = true) ||
+                                        extension.sources.any { source ->
+                                            source.name.contains(query, ignoreCase = true) ||
+                                                source.language.contains(query, ignoreCase = true)
+                                        }
+                                }
+                            }
+                        }
+                        val visibleExtensions = matches.take(if (query.isEmpty()) 12 else 24)
+                        Text("Showing ${visibleExtensions.size} of ${matches.size} matches", color = Muted, fontSize = 10.sp)
+                        visibleExtensions.forEach { extension ->
                             Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                                 Text(extension.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text("API ${extension.extensionLib} · v${extension.versionName} · ${extension.contentWarning.name} · ${extension.sources.size} sources", color = Muted, fontSize = 10.sp)
@@ -754,8 +788,10 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                                 ) { Text(if (inspectionBusy) "INSPECTING…" else "INSPECT LOCAL APK", color = Accent, fontSize = 10.sp) }
                             }
                         }
-                        if (catalog.extensions.size > 12) {
-                            Text("${catalog.extensions.size - 12} additional entries not shown", color = Muted, fontSize = 10.sp)
+                        if (matches.isEmpty()) {
+                            Text("No extensions match this search.", color = Muted, fontSize = 11.sp)
+                        } else if (matches.size > visibleExtensions.size) {
+                            Text("${matches.size - visibleExtensions.size} additional matches not shown", color = Muted, fontSize = 10.sp)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
