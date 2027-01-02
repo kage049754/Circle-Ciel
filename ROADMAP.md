@@ -26,7 +26,7 @@ Deliver working vertical slices. Prioritize a usable reader over broad feature c
 **Exit:** downloaded chapters work in airplane mode; library/progress survive restart.
 
 ## P3 — Extension platform
-- [x] Read-only Tachiyomix extension-store index protobuf parser with bounded input/collections, strict UTF-8 and protobuf decoding, HTTPS URL checks, package/version/content-warning validation, and JUnit fixtures. Metadata-only; no installation or execution. Initial parser fixtures passed the unit-test step on run 53269665298; gzip support and its expanded-payload limit are included in run 53269812561, which is still pending full CI/APK verification.
+- [x] Read-only Tachiyomix extension-store index protobuf parser with bounded input/collections, strict UTF-8 and protobuf decoding, HTTPS URL checks, package/version/content-warning validation, and JUnit fixtures. Metadata-only; no installation or execution. Initial parser fixtures passed the unit-test step on run 53269665298; gzip support and its expanded-payload limit passed full CI/APK verification in run 53269812561 (job 164967546544), artifact 18453289253.
 - [ ] Define a maintained compatibility target: Tachiyomix 1.6 first; do not target legacy Tachiyomi 1.4 as a long-term promise.
 - [ ] Preserve core minSdk 23. Gate any Tachiyomix 1.6 execution to a verified API 26+ path; current Kotlin/dependency versions do not yet satisfy the 1.6 host requirements.
 - [ ] Extension install/update/uninstall lifecycle with repository-origin binding, signature checks, explicit user consent, rollback, and clear unsupported-version messaging.
