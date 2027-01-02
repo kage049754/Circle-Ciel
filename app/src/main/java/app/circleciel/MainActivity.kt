@@ -515,6 +515,7 @@ private fun LibraryScreen(database: CircleCielDatabase) {
 
 @Composable
 private fun ExtensionStoresScreen(database: CircleCielDatabase) {
+    val context = LocalContext.current
     val dao = remember(database) { database.extensionStoreDao() }
     val manager = remember(database) { ExtensionStoreManager(dao) }
     val stores by dao.observeStores().collectAsState(initial = emptyList())
@@ -541,8 +542,8 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                 inspectionError = null
                 var temporaryApk: File? = null
                 try {
-                    temporaryApk = copySelectedApkToCache(context, uri)
-                    val fileForInspection = temporaryApk
+                    val fileForInspection = copySelectedApkToCache(context, uri)
+                    temporaryApk = fileForInspection
                     val verified = withContext(Dispatchers.IO) {
                         ExtensionApkVerifier.inspectAndVerify(
                             fileForInspection,
