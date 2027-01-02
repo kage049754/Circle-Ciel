@@ -222,6 +222,7 @@ object ExtensionIndexParser {
                 else -> reader.skip(wire)
             }
         }
+        require(id >= 0) { "A source entry has an invalid ID." }
         require(name.isNotBlank()) { "A source entry has no name." }
         require(language.isNotBlank()) { "A source entry has no language." }
         requireHttps(home, "Source home URL")
@@ -243,9 +244,10 @@ object ExtensionIndexParser {
 
         fun tag(): Pair<Int, Int> {
             val raw = readVarint()
+            require(raw in 1L..0xffff_ffffL) { "Invalid protobuf tag value." }
             val field = (raw ushr 3).toInt()
             val wire = (raw and 7).toInt()
-            require(field > 0) { "Invalid protobuf field number." }
+            require(field in 1..0x1fff_ffff) { "Invalid protobuf field number." }
             require(wire in setOf(0, 1, 2, 5)) { "Unsupported protobuf wire type." }
             return field to wire
         }
@@ -295,13 +297,14 @@ object ExtensionIndexParser {
 
         private fun readVarint(): Long {
             var result = 0L
-            var shift = 0
-            while (shift < 64) {
+            for (index in 0 until 10) {
                 require(position < data.size) { "Truncated protobuf varint." }
                 val value = data[position++].toInt() and 0xff
-                result = result or ((value and 0x7f).toLong() shl shift)
+                if (index == 9) {
+                    require((value and 0xfe) == 0) { "Protobuf varint overflows 64 bits." }
+                }
+                result = result or ((value and 0x7f).toLong() shl (index * 7))
                 if ((value and 0x80) == 0) return result
-                shift += 7
             }
             throw IllegalArgumentException("Protobuf varint is too long.")
         }
