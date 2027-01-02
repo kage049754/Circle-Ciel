@@ -110,5 +110,5 @@ Target low-end Android phones and tablets. Bound image decode size, prefetch dis
 
 ## 13. Extension-list loading boundary
 - The index parser can decode embedded lists and separately hosted `ExtensionList` protobuf payloads, including bounded gzip decompression. URL resolution accepts relative URLs and absolute HTTPS URLs; HTTP, embedded credentials, and fragments are rejected.
-- External extension-list origins are untrusted metadata. Before network fetching is added, retain the index origin and resolved list origin, display origin changes, block redirects that leave the approved origin unless explicitly consented to, and cap response bytes/time. Never let a redirect silently change the trust origin.
+- External extension-list origins are untrusted metadata. The read-only repository client retains both index and list URLs, requires explicit approval for a different HTTPS origin, blocks all redirects, applies 10-second connect / 15-second read timeouts and a 4 MiB response cap. A redirect is surfaced as an error; the user must review and add the new repository URL/origin explicitly. The fetch client does not download APKs or execute extensions.
 - Parsing metadata does not establish APK authenticity. Signing-key verification, package/version checks, and explicit install consent remain mandatory before any future installer.
