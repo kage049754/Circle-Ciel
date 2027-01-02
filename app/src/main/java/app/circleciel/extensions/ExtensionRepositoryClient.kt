@@ -39,14 +39,7 @@ class ExtensionRepositoryClient {
             repositoryIndexUrl,
             declaredListUrl
         )
-        val indexOrigin = originOf(repositoryIndexUrl)
-        val listOrigin = originOf(resolvedListUrl)
-        if (listOrigin != indexOrigin) {
-            val approved = approvedExternalOrigins.mapTo(mutableSetOf(), ::originOf)
-            require(listOrigin in approved) {
-                "The extension list is hosted on a different origin. Approve $listOrigin before loading it."
-            }
-        }
+        requireApprovedListOrigin(repositoryIndexUrl, resolvedListUrl, approvedExternalOrigins)
 
         val extensions = ExtensionIndexParser.parseRemoteExtensionList(fetchBounded(resolvedListUrl))
         return Snapshot(repositoryIndexUrl, parsed, resolvedListUrl, extensions)
@@ -98,6 +91,21 @@ class ExtensionRepositoryClient {
             return output.toByteArray()
         } finally {
             connection.disconnect()
+        }
+    }
+
+    internal fun requireApprovedListOrigin(
+        repositoryIndexUrl: String,
+        resolvedListUrl: String,
+        approvedExternalOrigins: Set<String>
+    ) {
+        val indexOrigin = originOf(repositoryIndexUrl)
+        val listOrigin = originOf(resolvedListUrl)
+        if (listOrigin != indexOrigin) {
+            val approved = approvedExternalOrigins.mapTo(mutableSetOf(), ::originOf)
+            require(listOrigin in approved) {
+                "The extension list is hosted on a different origin. Approve $listOrigin before loading it."
+            }
         }
     }
 
