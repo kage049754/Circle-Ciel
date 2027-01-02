@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Button
@@ -75,9 +76,13 @@ import app.circleciel.data.SavedSeriesEntity
 import app.circleciel.data.ReadingProgressEntity
 import app.circleciel.data.ChapterDownloadEntity
 import app.circleciel.data.DownloadPageEntity
+import app.circleciel.data.ExtensionStoreEntity
 import app.circleciel.download.DownloadScheduler
 import app.circleciel.download.ChapterDownloadWorker
 import app.circleciel.download.DownloadStorage
+import app.circleciel.extensions.catalog.ExtensionStoreManager
+import app.circleciel.extensions.catalog.ExtensionStorePreview
+import app.circleciel.extensions.catalog.StoreSigningKeyChangedException
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.flow.collect
@@ -106,7 +111,8 @@ private fun CircleCielApp() {
         Destination("Home", Icons.Rounded.Home),
         Destination("Browse", Icons.Rounded.Explore),
         Destination("Library", Icons.Rounded.Bookmarks),
-        Destination("Downloads", Icons.Rounded.CloudDownload)
+        Destination("Downloads", Icons.Rounded.CloudDownload),
+        Destination("More", Icons.Rounded.Settings)
     )
     var selected by remember { mutableIntStateOf(0) }
 
@@ -130,7 +136,8 @@ private fun CircleCielApp() {
                 0 -> HomeScreen(padding, database)
                 1 -> BrowseScreen(database)
                 2 -> LibraryScreen(database)
-                else -> DownloadsScreen(database)
+                3 -> DownloadsScreen(database)
+                else -> ExtensionStoresScreen(database)
             }
         }
     }
@@ -498,6 +505,217 @@ private fun LibraryScreen(database: CircleCielDatabase) {
     }
 }
 
+
+@Composable
+private fun ExtensionStoresScreen(database: CircleCielDatabase) {
+    val dao = remember(database) { database.extensionStoreDao() }
+    val manager = remember(database) { ExtensionStoreManager(dao) }
+    val stores by dao.observeStores().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var repositoryUrl by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf<ExtensionStorePreview?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var busyStoreId by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(Night),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 24.dp, bottom = 30.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("MORE · EXTENSIONS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("Extension stores.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Add a store by its HTTPS index URL. Review its identity and signing-key fingerprint before trusting it.",
+                color = Muted,
+                fontSize = 13.sp,
+                lineHeight = 19.sp
+            )
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("ADD A STORE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    OutlinedTextField(
+                        value = repositoryUrl,
+                        onValueChange = {
+                            repositoryUrl = it
+                            preview = null
+                            error = null
+                            notice = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("HTTPS index URL") },
+                        placeholder = { Text("https://example.org/index.pb") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Accent,
+                            unfocusedBorderColor = Muted,
+                            focusedLabelColor = Accent,
+                            unfocusedLabelColor = Muted,
+                            cursorColor = Accent
+                        )
+                    )
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                loading = true
+                                error = null
+                                notice = null
+                                preview = null
+                                try {
+                                    preview = manager.preview(repositoryUrl.trim())
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "Unable to preview this extension store."
+                                } finally {
+                                    loading = false
+                                }
+                            }
+                        },
+                        enabled = repositoryUrl.isNotBlank() && !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (loading) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Text("PREVIEW STORE")
+                    }
+                }
+            }
+        }
+        error?.let { message ->
+            item { Text(message, color = Color(0xFFFF8A80), fontSize = 12.sp, lineHeight = 17.sp) }
+        }
+        notice?.let { message ->
+            item { Text(message, color = Accent, fontSize = 12.sp, lineHeight = 17.sp) }
+        }
+        preview?.let { candidate ->
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("STORE PREVIEW · NOT YET TRUSTED", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text(candidate.index.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Badge · \${candidate.index.badgeLabel}", color = Muted, fontSize = 12.sp)
+                        Text("Extensions found · \${candidate.index.extensions.size}", color = Muted, fontSize = 12.sp)
+                        Text("Sources listed · \${candidate.index.extensions.sumOf { it.sources.size }}", color = Muted, fontSize = 12.sp)
+                        Text(
+                            "Safe · \${candidate.index.extensions.count { it.contentWarning.name == "SAFE" }}    Mixed · \${candidate.index.extensions.count { it.contentWarning.name == "MIXED" }}    18+ · \${candidate.index.extensions.count { it.contentWarning.name == "NSFW" }}",
+                            color = Muted,
+                            fontSize = 11.sp
+                        )
+                        Text("Index URL", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(candidate.repositoryUrl, color = Color.White, fontSize = 11.sp)
+                        if (candidate.resolvedUrl != candidate.repositoryUrl) {
+                            Text("Redirected to: \${candidate.resolvedUrl}", color = Muted, fontSize = 10.sp)
+                        }
+                        Text("Signing-key SHA-256 fingerprint", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(candidate.index.signingKeySha256.chunked(4).joinToString(" "), color = Color.White, fontSize = 10.sp, lineHeight = 15.sp)
+                        Text(
+                            "Trusting stores only saves this fingerprint. Extension packages are not downloaded, installed, or executed.",
+                            color = Muted,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp
+                        )
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    loading = true
+                                    error = null
+                                    notice = null
+                                    try {
+                                        manager.trust(candidate)
+                                        notice = "Store added. Its signing-key fingerprint is now pinned."
+                                        preview = null
+                                        repositoryUrl = ""
+                                    } catch (failure: Exception) {
+                                        error = failure.message ?: "Unable to trust this store."
+                                    } finally {
+                                        loading = false
+                                    }
+                                }
+                            },
+                            enabled = !loading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("TRUST THIS KEY & ADD STORE") }
+                        TextButton(onClick = { preview = null }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                            Text("CANCEL PREVIEW", color = Muted)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Text("TRUSTED STORES · \${stores.size}", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        }
+        if (stores.isEmpty()) {
+            item {
+                Text("No extension stores have been trusted. Preview a store and review its fingerprint before adding it.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        }
+        items(stores, key = { it.storeId }) { store ->
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(store.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(store.badgeLabel, color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(store.repositoryUrl, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text("Pinned SHA-256", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(store.signingKeySha256.chunked(4).joinToString(" "), color = Color.White, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text("Last checked · \${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(store.lastCheckedAt))}", color = Muted, fontSize = 10.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(
+                            enabled = busyStoreId == null,
+                            onClick = {
+                                scope.launch {
+                                    busyStoreId = store.storeId
+                                    error = null
+                                    notice = null
+                                    try {
+                                        val refreshed = manager.refresh(store)
+                                        notice = "Store verified. \${refreshed.extensions.size} extensions and \${refreshed.extensions.sumOf { it.sources.size }} sources are listed."
+                                    } catch (failure: StoreSigningKeyChangedException) {
+                                        error = "Signing key changed. Refresh was blocked. Pinned: \${failure.pinnedFingerprint}. Observed: \${failure.observedFingerprint}. Remove and preview the store again only after independently verifying the new key."
+                                    } catch (failure: Exception) {
+                                        error = failure.message ?: "Unable to refresh this store."
+                                    } finally {
+                                        busyStoreId = null
+                                    }
+                                }
+                            }
+                        ) { Text(if (busyStoreId == store.storeId) "CHECKING…" else "VERIFY / REFRESH") }
+                        TextButton(
+                            enabled = busyStoreId == null,
+                            onClick = {
+                                scope.launch {
+                                    busyStoreId = store.storeId
+                                    error = null
+                                    notice = null
+                                    try {
+                                        manager.remove(store.storeId)
+                                        notice = "Store removed. No extension packages were changed."
+                                    } catch (failure: Exception) {
+                                        error = failure.message ?: "Unable to remove this store."
+                                    } finally {
+                                        busyStoreId = null
+                                    }
+                                }
+                            }
+                        ) { Text("REMOVE", color = Muted) }
+                    }
+                }
+            }
+        }
+        item {
+            Text(
+                "Compatibility is metadata-only at this stage. Installing or running third-party extensions remains disabled until package-signature verification and an enforced execution boundary are implemented.",
+                color = Muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+        }
+    }
+}
 
 @Composable
 private fun DownloadsScreen(database: CircleCielDatabase) {
