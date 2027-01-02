@@ -94,6 +94,40 @@ class ExtensionIndexParserTest {
     }
 
     @Test
+    fun acceptsRelativeExtensionListLocationsInRepositoryIndex() {
+        val index = message(
+            stringField(1, "Relative Store"),
+            stringField(3, "fingerprint"),
+            stringField(102, "catalog/extensions.pb")
+        )
+        val parsed = ExtensionIndexParser.parse(index, "https://repo.example/index.pb")
+        assertEquals(
+            "https://repo.example/catalog/extensions.pb",
+            ExtensionIndexParser.resolveExtensionListUrl(
+                "https://repo.example/index.pb",
+                parsed.extensionListUrl!!
+            )
+        )
+    }
+
+    @Test
+    fun requiresExplicitApprovalForExternalExtensionListOrigin() {
+        val client = ExtensionRepositoryClient()
+        val indexUrl = "https://repo.example/index.pb"
+        val externalUrl = "https://cdn.example/extensions.pb"
+        assertThrows(IllegalArgumentException::class.java) {
+            client.requireApprovedListOrigin(indexUrl, externalUrl, emptySet())
+        }
+        client.requireApprovedListOrigin(indexUrl, externalUrl, setOf("https://cdn.example"))
+        client.requireApprovedListOrigin(
+            indexUrl,
+            "https://repo.example/catalog/extensions.pb",
+            emptySet()
+        )
+        assertEquals("https://repo.example:443", client.originOf(indexUrl))
+    }
+
+    @Test
     fun parsesSeparatelyHostedExtensionListAsPlainAndGzipPayload() {
         val resources = message(stringField(1, "https://cdn.example/reader.apk"))
         val extension = message(
