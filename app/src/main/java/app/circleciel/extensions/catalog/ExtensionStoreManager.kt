@@ -35,6 +35,16 @@ class StoreSigningKeyChangedException(
 ) : IOException("The extension store signing key changed. Refresh was blocked; review the new fingerprint manually.")
 
 object ExtensionStoreSecurity {
+    private val fingerprintPattern = Regex("[0-9a-fA-F]{64}")
+
+    fun normalizeFingerprint(raw: String): String {
+        val normalized = raw.trim()
+        require(fingerprintPattern.matches(normalized)) {
+            "Store signing-key fingerprint must be a 64-character SHA-256 value."
+        }
+        return normalized.lowercase()
+    }
+
     fun normalizeIndexUrl(raw: String): String {
         if (raw.isBlank() || raw.length > 2_048) throw IllegalArgumentException("Store index URL is missing or too long.")
         val uri = try {
@@ -61,12 +71,13 @@ object ExtensionStoreSecurity {
     }
 
     fun evaluateTrust(pinnedFingerprint: String?, observedFingerprint: String): StoreTrustDecision {
-        val observed = observedFingerprint.lowercase()
+        val observed = normalizeFingerprint(observedFingerprint)
         if (pinnedFingerprint == null) return StoreTrustDecision.FirstUse(observed)
-        return if (pinnedFingerprint.equals(observed, ignoreCase = true)) {
+        val pinned = normalizeFingerprint(pinnedFingerprint)
+        return if (pinned == observed) {
             StoreTrustDecision.Trusted
         } else {
-            StoreTrustDecision.KeyChanged(pinnedFingerprint.lowercase(), observed)
+            StoreTrustDecision.KeyChanged(pinned, observed)
         }
     }
 }
@@ -184,12 +195,26 @@ class ExtensionStoreManager(
         val normalized = ExtensionStoreSecurity.normalizeIndexUrl(preview.repositoryUrl)
         if (normalized != preview.repositoryUrl) throw IllegalArgumentException("The preview URL changed; fetch it again.")
         if (dao.getStoreByUrl(normalized) != null) throw IllegalStateException("This extension store is already added.")
+
+        // Re-fetch immediately before saving the pin. A preview left open while the
+        // server's self-declared signing key changes must never pin stale metadata.
+        val previewFingerprint = ExtensionStoreSecurity.normalizeFingerprint(preview.index.signingKeySha256)
+        val latest = fetcher.fetch(normalized)
+        when (val trust = ExtensionStoreSecurity.evaluateTrust(previewFingerprint, latest.index.signingKeySha256)) {
+            StoreTrustDecision.Trusted -> Unit
+            is StoreTrustDecision.KeyChanged -> throw StoreSigningKeyChangedException(
+                trust.pinnedFingerprint,
+                trust.observedFingerprint
+            )
+            is StoreTrustDecision.FirstUse -> error("A preview fingerprint must be present.")
+        }
+
         val entity = ExtensionStoreEntity(
             storeId = ExtensionStoreSecurity.storeId(normalized),
-            name = preview.index.name,
-            badgeLabel = preview.index.badgeLabel,
+            name = latest.index.name,
+            badgeLabel = latest.index.badgeLabel,
             repositoryUrl = normalized,
-            signingKeySha256 = preview.index.signingKeySha256,
+            signingKeySha256 = ExtensionStoreSecurity.normalizeFingerprint(latest.index.signingKeySha256),
             addedAt = now,
             lastCheckedAt = now
         )
@@ -198,17 +223,27 @@ class ExtensionStoreManager(
     }
 
     suspend fun refresh(store: ExtensionStoreEntity): ExtensionStoreIndex {
-        val fetched = fetcher.fetch(store.repositoryUrl)
-        when (val trust = ExtensionStoreSecurity.evaluateTrust(store.signingKeySha256, fetched.index.signingKeySha256)) {
+        val normalizedUrl = ExtensionStoreSecurity.normalizeIndexUrl(store.repositoryUrl)
+        if (normalizedUrl != store.repositoryUrl || store.storeId != ExtensionStoreSecurity.storeId(normalizedUrl)) {
+            throw IOException("The saved store identity does not match its repository URL.")
+        }
+        val pinnedFingerprint = ExtensionStoreSecurity.normalizeFingerprint(store.signingKeySha256)
+        val fetched = fetcher.fetch(normalizedUrl)
+        when (val trust = ExtensionStoreSecurity.evaluateTrust(pinnedFingerprint, fetched.index.signingKeySha256)) {
             StoreTrustDecision.Trusted -> {
-                dao.updateLastChecked(store.storeId, System.currentTimeMillis())
+                dao.updateStoreMetadata(
+                    store.storeId,
+                    fetched.index.name,
+                    fetched.index.badgeLabel,
+                    System.currentTimeMillis()
+                )
                 return fetched.index
             }
             is StoreTrustDecision.KeyChanged -> throw StoreSigningKeyChangedException(
                 trust.pinnedFingerprint,
                 trust.observedFingerprint
             )
-            is StoreTrustDecision.FirstUse -> throw IllegalStateException("A saved store is missing its pinned signing key.")
+            is StoreTrustDecision.FirstUse -> error("A saved store must have a pinned signing key.")
         }
     }
 
