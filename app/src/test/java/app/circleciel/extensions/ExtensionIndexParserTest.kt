@@ -64,6 +64,27 @@ class ExtensionIndexParserTest {
     }
 
     @Test
+    fun parsesSeparatelyHostedExtensionListAsPlainAndGzipPayload() {
+        val resources = message(stringField(1, "https://cdn.example/reader.apk"))
+        val extension = message(
+            stringField(1, "Reader"),
+            stringField(2, "org.example.reader"),
+            bytesField(3, resources),
+            stringField(4, "1.6"),
+            varintField(5, 7),
+            stringField(6, "7.0"),
+            varintField(7, 1)
+        )
+        val list = message(bytesField(1, extension))
+        assertEquals("org.example.reader", ExtensionIndexParser.parseRemoteExtensionList(list).single().packageName)
+
+        val compressed = ByteArrayOutputStream().also { output ->
+            GZIPOutputStream(output).use { it.write(list) }
+        }.toByteArray()
+        assertEquals("Reader", ExtensionIndexParser.parseRemoteExtensionList(compressed).single().name)
+    }
+
+    @Test
     fun rejectsNonHttpsRepositoryAndResourceUrls() {
         val emptyList = message()
         val validIndex = message(
