@@ -273,7 +273,7 @@ object ExtensionApkVerifier {
     }
 
     internal fun contentWarningFromMetadata(value: Any?): ExtensionContentWarning = when (value) {
-        is Number -> when (toInt()) {
+        is Number -> when (value.toInt()) {
             0 -> ExtensionContentWarning.SAFE
             1 -> ExtensionContentWarning.MIXED
             2 -> ExtensionContentWarning.NSFW
