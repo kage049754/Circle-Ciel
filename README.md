@@ -15,7 +15,7 @@ Discover series from supported sources, organize a local library, read chapters 
 - Vertical chapter reader streams pages and restores saved reading position.
 - WorkManager download queue supports bounded concurrency, pause/resume/retry/remove, persistent progress, and offline chapter entry.
 - Downloads displays app-private storage usage; offline page paths are checked against the managed storage root before reading or deletion.
-- P3 extension work has started with a bounded, read-only Tachiyomix protobuf index parser. It does not install or execute extensions.
+- P3 extension work has a bounded, read-only Tachiyomix protobuf index parser and a documented compatibility/security contract. It does not install or execute extensions.
 - MangaDex attribution and scanlation-group credit are retained. MangaDex-powered content cannot be monetized with ads or paid services.
 
 ## Verification status
@@ -44,3 +44,4 @@ Send **CC** to resume implementation. Follow GODHOOD_MODE.md, CC_MODE.md, ROADMA
 - ARCHITECTURE.md — product and technical architecture.
 - ROADMAP.md — milestones and acceptance criteria.
 - IMPLEMENTATION_STATUS.md — verified progress and resume point.
+- EXTENSION_COMPATIBILITY.md — API target, host requirements, and runtime security gate.
