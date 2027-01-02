@@ -71,7 +71,7 @@ class ExtensionRepositoryClient {
             if (status != HttpURLConnection.HTTP_OK) {
                 throw IOException("Repository request failed with HTTP $status.")
             }
-            val length = connection.contentLengthLong
+            val length = connection.contentLength.toLong()
             if (length > ExtensionIndexParser.MAX_INDEX_BYTES) {
                 throw IOException("Repository response exceeds the 4 MiB limit.")
             }
