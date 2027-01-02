@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExtensionStoreManagerTest {
@@ -40,9 +41,13 @@ class ExtensionStoreManagerTest {
             index = index("a".repeat(64), "Store A")
         )
 
-        assertThrows(StoreSigningKeyChangedException::class.java) {
-            runBlocking { manager.trust(preview) }
+        var trustFailure: Throwable? = null
+        try {
+            manager.trust(preview)
+        } catch (failure: StoreSigningKeyChangedException) {
+            trustFailure = failure
         }
+        assertTrue(trustFailure is StoreSigningKeyChangedException)
         assertNull(dao.getStoreByUrl(URL))
     }
 
@@ -61,9 +66,13 @@ class ExtensionStoreManagerTest {
         dao.addStore(original)
         val manager = ExtensionStoreManager(dao, MutableFetcher(index("b".repeat(64), "Changed Store")))
 
-        assertThrows(StoreSigningKeyChangedException::class.java) {
-            runBlocking { manager.refresh(original) }
+        var refreshFailure: Throwable? = null
+        try {
+            manager.refresh(original)
+        } catch (failure: StoreSigningKeyChangedException) {
+            refreshFailure = failure
         }
+        assertTrue(refreshFailure is StoreSigningKeyChangedException)
         assertEquals(original, dao.getStore(original.storeId))
     }
 
