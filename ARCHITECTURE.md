@@ -99,3 +99,10 @@ Target low-end Android phones and tablets. Bound image decode size, prefetch dis
   - Mihon extension FAQ/security warning: https://mihon.app/docs/faq/browse/extensions
   - Tachiyomix 1.6 stub/API requirements and manifest metadata: https://github.com/mihonapp/tachiyomix
   - Keiyoushi extension-source API and setup docs: https://github.com/keiyoushi/extensions-source
+
+
+## 12. Read-only extension index inspection
+- The first extension-platform slice decodes the Tachiyomix protobuf index as untrusted metadata only. It enforces a 4 MiB input cap, bounded repeated entries and strings, strict UTF-8, valid protobuf wire encoding, HTTPS URLs without embedded credentials/fragments, package-name syntax, positive version codes, and known content-warning enum values.
+- Current schema reference: `keiyoushi/extensions-source/.github/scripts/index.proto` (commit `a7c04fc1c551b50f05e8151354ba3cbc7b8e3a0d`), which identifies Tachiyomix `index/index.proto` as upstream and records repository-specific field additions. Re-check this schema before changing field mappings.
+- Index signing-key text is surfaced as metadata only. The parser does not prove that an APK matches that key, verify APK signatures, install packages, execute code, or establish a sandbox. Those remain separate mandatory security steps.
+- An index may embed its extension list (field 101) or point to a remote list (field 102). Remote-list fetching and repository-origin pinning are not yet implemented.
