@@ -124,3 +124,5 @@
 - Next action: obtain actual CI run for `e786d93`, inspect unit-test/lint/build logs, fix any failure and rebuild. After green CI, build the HTTP fetcher with explicit redirect-origin policy and request/response size/time limits.
 
 - CI has now been created for the remote-list/parser-hardening batch: run `53270309723`, job `164969156961`, head `e786d9358cc23214b46a193060108af8e9455fcd`. Latest observed state: in progress, Android SDK setup; unit tests/lint/build/APK steps not yet run. Await this exact run before changing code again.
+
+- Latest poll of run `53270309723` / job `164969156961`: still `in_progress`; SDK setup and package installation completed, unit tests are currently running; lint/build/APK steps remain pending. Artifact list is empty until upload. Log retrieval while the job is active returned BlobNotFound (not a test failure); wait for completion before interpreting logs.
