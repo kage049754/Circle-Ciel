@@ -86,12 +86,12 @@ object ExtensionStoreSecurity {
  * HTTPS-only, bounded index downloader. Redirects are followed manually so a
  * secure index URL can never downgrade to HTTP. No APK is downloaded here.
  */
-class ExtensionStoreFetcher(
+open class ExtensionStoreFetcher(
     private val connectTimeoutMs: Int = 10_000,
     private val readTimeoutMs: Int = 15_000,
     private val maxResponseBytes: Int = 16 * 1024 * 1024
 ) {
-    suspend fun fetch(indexUrl: String): FetchedExtensionIndex = withContext(Dispatchers.IO) {
+    open suspend fun fetch(indexUrl: String): FetchedExtensionIndex = withContext(Dispatchers.IO) {
         fetchBlocking(indexUrl)
     }
 
