@@ -73,7 +73,7 @@ object ExtensionIndexParser {
                 5 -> icon = reader.string(wire).also { requireHttps(it, "Index icon URL") }
                 101 -> {
                     require(!sawList) { "The index contains multiple extension lists." }
-                    extensions = parseExtensionList(reader.bytes(wire))
+                    extensions = parseExtensionListPayload(reader.bytes(wire))
                     sawList = true
                     listUrl = null
                 }
@@ -114,7 +114,15 @@ object ExtensionIndexParser {
         }
     }
 
-    private fun parseExtensionList(bytes: ByteArray): List<Extension> {
+    /** Parse a separately hosted ExtensionList protobuf; the caller must enforce repository-origin policy before fetching it. */
+    fun parseRemoteExtensionList(bytes: ByteArray): List<Extension> {
+        require(bytes.isNotEmpty()) { "The extension list is empty." }
+        require(bytes.size <= MAX_INDEX_BYTES) { "The extension list exceeds the 4 MiB limit." }
+        return parseExtensionListPayload(decompressIfGzip(bytes))
+    }
+
+    private fun parseExtensionListPayload(bytes: ByteArray): List<Extension> {
+        require(bytes.size <= MAX_INDEX_BYTES) { "The decompressed extension list exceeds the 4 MiB limit." }
         val reader = ProtoReader(bytes)
         val result = ArrayList<Extension>()
         while (reader.hasRemaining()) {
