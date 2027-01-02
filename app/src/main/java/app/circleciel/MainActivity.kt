@@ -78,6 +78,8 @@ import app.circleciel.data.DownloadPageEntity
 import app.circleciel.download.DownloadScheduler
 import app.circleciel.download.ChapterDownloadWorker
 import app.circleciel.download.DownloadStorage
+import app.circleciel.extensions.ExtensionRepositoryClient
+import app.circleciel.extensions.ExtensionIndexParser
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.flow.collect
@@ -106,7 +108,8 @@ private fun CircleCielApp() {
         Destination("Home", Icons.Rounded.Home),
         Destination("Browse", Icons.Rounded.Explore),
         Destination("Library", Icons.Rounded.Bookmarks),
-        Destination("Downloads", Icons.Rounded.CloudDownload)
+        Destination("Downloads", Icons.Rounded.CloudDownload),
+        Destination("Extensions", Icons.Rounded.Extension)
     )
     var selected by remember { mutableIntStateOf(0) }
 
@@ -130,7 +133,135 @@ private fun CircleCielApp() {
                 0 -> HomeScreen(padding, database)
                 1 -> BrowseScreen(database)
                 2 -> LibraryScreen(database)
-                else -> DownloadsScreen(database)
+                3 -> DownloadsScreen(database)
+                else -> ExtensionsScreen()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtensionsScreen() {
+    val scope = rememberCoroutineScope()
+    var repositoryUrl by remember { mutableStateOf("") }
+    var approvedOrigin by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var snapshot by remember { mutableStateOf<ExtensionRepositoryClient.Snapshot?>(null) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(Night),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 24.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("EXTENSION CATALOG", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("Browse repositories.", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Circle Ciel currently reads repository metadata only. It does not download, install, or run extension code.",
+                color = Muted, fontSize = 13.sp, lineHeight = 19.sp
+            )
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = repositoryUrl,
+                        onValueChange = { repositoryUrl = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Repository index HTTPS URL") },
+                        placeholder = { Text("https://example.org/index.min.json") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                            focusedBorderColor = Accent, unfocusedBorderColor = Muted,
+                            focusedLabelColor = Accent, unfocusedLabelColor = Muted, cursorColor = Accent
+                        )
+                    )
+                    OutlinedTextField(
+                        value = approvedOrigin,
+                        onValueChange = { approvedOrigin = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Approved external list origin (optional)") },
+                        placeholder = { Text("https://cdn.example.org") },
+                        supportingText = { Text("Only enter an origin you trust. Leave blank for same-origin lists.", color = Muted) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                            focusedBorderColor = Accent, unfocusedBorderColor = Muted,
+                            focusedLabelColor = Accent, unfocusedLabelColor = Muted, cursorColor = Accent
+                        )
+                    )
+                    Button(
+                        enabled = repositoryUrl.isNotBlank() && !loading,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            scope.launch {
+                                loading = true
+                                error = null
+                                snapshot = null
+                                try {
+                                    snapshot = withContext(Dispatchers.IO) {
+                                        val approvals = if (approvedOrigin.isBlank()) emptySet() else setOf(approvedOrigin.trim())
+                                        ExtensionRepositoryClient().load(repositoryUrl.trim(), approvals)
+                                    }
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "Unable to load this repository."
+                                } finally {
+                                    loading = false
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (loading) "Loading repository…" else "LOAD CATALOG")
+                    }
+                }
+            }
+        }
+        if (loading) item {
+            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(color = Accent, modifier = Modifier.size(22.dp))
+                Text("Fetching bounded repository metadata", color = Muted, modifier = Modifier.padding(start = 12.dp), fontSize = 12.sp)
+            }
+        }
+        error?.let { message ->
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("Repository not loaded", color = Color(0xFFFF8A80), fontWeight = FontWeight.SemiBold)
+                        Text(message, color = Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        snapshot?.let { loaded ->
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(loaded.index.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        if (loaded.index.badgeLabel.isNotBlank()) Text(loaded.index.badgeLabel, color = Accent, fontSize = 12.sp)
+                        Text("${loaded.extensions.size} extensions · metadata only", color = Muted, fontSize = 12.sp)
+                        Text("Index: ${loaded.repositoryUrl}", color = Muted, fontSize = 10.sp)
+                        if (loaded.extensionListUrl != loaded.repositoryUrl) {
+                            Text("List: ${loaded.extensionListUrl}", color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+            if (loaded.extensions.isEmpty()) item {
+                Text("This repository contains no extension entries.", color = Muted, fontSize = 13.sp)
+            }
+            items(loaded.extensions, key = { it.packageName }) { extension ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(extension.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(extension.packageName, color = Accent, fontSize = 11.sp)
+                        Text("Version ${extension.versionName} (${extension.versionCode})", color = Muted, fontSize = 12.sp)
+                        Text("Content warning level: ${extension.contentWarning}", color = Muted, fontSize = 11.sp)
+                        Text("${extension.sources.size} declared sources · ${extension.extensionLib}", color = Muted, fontSize = 11.sp)
+                        Text("Installation is not available in this build.", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
     }
