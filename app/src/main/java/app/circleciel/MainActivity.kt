@@ -597,18 +597,18 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("STORE PREVIEW · NOT YET TRUSTED", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                         Text(candidate.index.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Badge · \${candidate.index.badgeLabel}", color = Muted, fontSize = 12.sp)
-                        Text("Extensions found · \${candidate.index.extensions.size}", color = Muted, fontSize = 12.sp)
-                        Text("Sources listed · \${candidate.index.extensions.sumOf { it.sources.size }}", color = Muted, fontSize = 12.sp)
+                        Text("Badge · ${candidate.index.badgeLabel}", color = Muted, fontSize = 12.sp)
+                        Text("Extensions found · ${candidate.index.extensions.size}", color = Muted, fontSize = 12.sp)
+                        Text("Sources listed · ${candidate.index.extensions.sumOf { it.sources.size }}", color = Muted, fontSize = 12.sp)
                         Text(
-                            "Safe · \${candidate.index.extensions.count { it.contentWarning.name == "SAFE" }}    Mixed · \${candidate.index.extensions.count { it.contentWarning.name == "MIXED" }}    18+ · \${candidate.index.extensions.count { it.contentWarning.name == "NSFW" }}",
+                            "Safe · ${candidate.index.extensions.count { it.contentWarning.name == "SAFE" }}    Mixed · ${candidate.index.extensions.count { it.contentWarning.name == "MIXED" }}    18+ · ${candidate.index.extensions.count { it.contentWarning.name == "NSFW" }}",
                             color = Muted,
                             fontSize = 11.sp
                         )
                         Text("Index URL", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(candidate.repositoryUrl, color = Color.White, fontSize = 11.sp)
                         if (candidate.resolvedUrl != candidate.repositoryUrl) {
-                            Text("Redirected to: \${candidate.resolvedUrl}", color = Muted, fontSize = 10.sp)
+                            Text("Redirected to: ${candidate.resolvedUrl}", color = Muted, fontSize = 10.sp)
                         }
                         Text("Signing-key SHA-256 fingerprint", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(candidate.index.signingKeySha256.chunked(4).joinToString(" "), color = Color.White, fontSize = 10.sp, lineHeight = 15.sp)
@@ -647,7 +647,7 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
             }
         }
         item {
-            Text("TRUSTED STORES · \${stores.size}", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("TRUSTED STORES · ${stores.size}", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         }
         if (stores.isEmpty()) {
             item {
@@ -662,7 +662,7 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                     Text(store.repositoryUrl, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                     Text("Pinned SHA-256", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text(store.signingKeySha256.chunked(4).joinToString(" "), color = Color.White, fontSize = 10.sp, lineHeight = 15.sp)
-                    Text("Last checked · \${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(store.lastCheckedAt))}", color = Muted, fontSize = 10.sp)
+                    Text("Last checked · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(store.lastCheckedAt))}", color = Muted, fontSize = 10.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(
                             enabled = busyStoreId == null,
@@ -673,9 +673,9 @@ private fun ExtensionStoresScreen(database: CircleCielDatabase) {
                                     notice = null
                                     try {
                                         val refreshed = manager.refresh(store)
-                                        notice = "Store verified. \${refreshed.extensions.size} extensions and \${refreshed.extensions.sumOf { it.sources.size }} sources are listed."
+                                        notice = "Store verified. ${refreshed.extensions.size} extensions and ${refreshed.extensions.sumOf { it.sources.size }} sources are listed."
                                     } catch (failure: StoreSigningKeyChangedException) {
-                                        error = "Signing key changed. Refresh was blocked. Pinned: \${failure.pinnedFingerprint}. Observed: \${failure.observedFingerprint}. Remove and preview the store again only after independently verifying the new key."
+                                        error = "Signing key changed. Refresh was blocked. Pinned: ${failure.pinnedFingerprint}. Observed: ${failure.observedFingerprint}. Remove and preview the store again only after independently verifying the new key."
                                     } catch (failure: Exception) {
                                         error = failure.message ?: "Unable to refresh this store."
                                     } finally {
