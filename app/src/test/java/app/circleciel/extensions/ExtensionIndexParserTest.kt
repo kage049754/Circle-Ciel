@@ -64,6 +64,36 @@ class ExtensionIndexParserTest {
     }
 
     @Test
+    fun resolvesExtensionListUrlsWithoutAllowingInsecureSchemes() {
+        assertEquals(
+            "https://repo.example/catalog/extensions.pb",
+            ExtensionIndexParser.resolveExtensionListUrl(
+                "https://repo.example/index.pb",
+                "catalog/extensions.pb"
+            )
+        )
+        assertEquals(
+            "https://cdn.example/extensions.pb",
+            ExtensionIndexParser.resolveExtensionListUrl(
+                "https://repo.example/index.pb",
+                "https://cdn.example/extensions.pb"
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionIndexParser.resolveExtensionListUrl(
+                "https://repo.example/index.pb",
+                "http://cdn.example/extensions.pb"
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionIndexParser.resolveExtensionListUrl(
+                "https://repo.example/index.pb",
+                "https://user:password@cdn.example/extensions.pb"
+            )
+        }
+    }
+
+    @Test
     fun parsesSeparatelyHostedExtensionListAsPlainAndGzipPayload() {
         val resources = message(stringField(1, "https://cdn.example/reader.apk"))
         val extension = message(
