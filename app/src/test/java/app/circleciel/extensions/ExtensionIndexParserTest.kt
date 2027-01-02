@@ -1,6 +1,7 @@
 package app.circleciel.extensions
 
 import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -40,6 +41,26 @@ class ExtensionIndexParserTest {
         assertEquals("https://repo.example/app.apk", parsed.extensions.single().apkUrl)
         assertEquals("Manga Source", parsed.extensions.single().sources.single().name)
         assertEquals("en", parsed.extensions.single().sources.single().language)
+    }
+
+    @Test
+    fun parsesGzipCompressedIndexAndBoundsExpandedPayload() {
+        val index = message(
+            stringField(1, "Compressed Store"),
+            stringField(3, "fingerprint"),
+            bytesField(101, message())
+        )
+        val compressed = ByteArrayOutputStream().also { output ->
+            GZIPOutputStream(output).use { it.write(index) }
+        }.toByteArray()
+        assertEquals("Compressed Store", ExtensionIndexParser.parse(compressed, "https://repo.example/index.pb").name)
+
+        val bomb = ByteArrayOutputStream().also { output ->
+            GZIPOutputStream(output).use { it.write(ByteArray(ExtensionIndexParser.MAX_INDEX_BYTES + 1)) }
+        }.toByteArray()
+        assertThrows(IllegalArgumentException::class.java) {
+            ExtensionIndexParser.parse(bomb, "https://repo.example/index.pb")
+        }
     }
 
     @Test
