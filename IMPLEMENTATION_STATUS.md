@@ -64,7 +64,7 @@
 6. After P2 is accepted, proceed to P3 extension catalog, supported Mihon-style API/runtime compatibility, real extension tests, permission review, and isolation.
 
 ## Continuity checkpoint
-- Main branch head: `e7cc0c0e1dce3b6fb3956b7a95912fea2bae9b33`.
+- Main branch head at 2027-01-02 inspection: `f77f8f553ba981bc20bd84d06a537895c4cbcc7a`.
 - PR #4 is merged.
 - Latest PR CI passed: run `53134365030`.
 - Main push CI: run `53134766330`, queued at last check.
@@ -74,6 +74,16 @@
 - Commits: 1cea212b22224d19e8e1dacf9a93e5dc897ca8a3 (duplicate/re-download guard); 63b8d11d50300704e1ddcdd5cf858a3577347a65 (explicit null-safe active-state check).
 - Main merge CI run 53134766330 is in progress. Follow-up main run 53134839772 is in progress on the initial re-download guard; latest-head run 53134849728 is in progress/queued for the null-safe correction. Await latest-head result before marking the re-download guard verified.
 
-- P2 storage-management follow-up: Downloads now calculates total bytes under the app-private offline directory on Dispatchers.IO and displays a locale-stable storage-used value. The scan refreshes when download IDs/statuses change rather than on every page progress update.
+- P2 storage-management follow-up: Downloads calculates total bytes under the app-private offline directory on Dispatchers.IO and displays a locale-stable storage-used value. The scan refreshes when download IDs/statuses change rather than on every page progress update.
+
+## CC session checkpoint — 2027-01-02
+- Inspected complete `GODHOOD_MODE.md`, `CC_MODE.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `README.md`, app manifest, Gradle configuration, and main application source.
+- Confirmed repository is writable and default branch is `main`.
+- Main push run `53134766330`, job `164539028923`: passed all 11 substantive steps, including tests, lint, assembleDebug, APK verification, and artifact upload.
+- Latest available main CI artifact: `circle-ciel-debug-apk`, artifact `18398978822`, 19,220,551 bytes, SHA-256 `3b997f55d6fadfa74d1585ab249c3732eb098addc61b55ef057816398b75358b`; package verification was performed by CI. Artifact expires 2027-01-15.
+- Latest commit is documentation-only P3 compatibility refinement `f77f8f553ba981bc20bd84d06a537895c4cbcc7a`; it does not contain a new app build. Latest app-code CI remains run `53135197907` / job `164540392915`, passed.
+- P2 device/runtime acceptance remains unverified. No connected Android device or emulator is available through this session.
+- P3 work is next. Before implementing the read-only `index.pb` parser, the exact current protobuf schema and supported Tachiyomix metadata mapping must be verified from maintained upstream source; do not guess field numbers or package identity rules. Current app is still a single `:app` module with a large `MainActivity.kt`; package imports show `app.circleciel.source`, `app.circleciel.data`, and `app.circleciel.download` boundaries.
+- Exact resume point: verify upstream index protobuf schema and API metadata; implement bounded read-only parser plus unit fixtures; run CI; inspect logs and APK artifact. Do not load or install extension code as part of this parser task.
 - Re-download guard commits: 1cea212b22224d19e8e1dacf9a93e5dc897ca8a3 and 63b8d11d50300704e1ddcdd5cf858a3577347a65. Storage display commits: 887a678b52b815e9cc11032f90e73a8f3400f80e and 77b107bee0f487d19fc720df961c9f1ca4398428.
 - CI run 53134849728 / job 164539291547 passed the re-download guard and APK verification; artifact 18399813453 (19,218,138 bytes). CI run 53135197907 / job 164540392915 passed storage usage display, tests, lint, APK assembly, package verification, and upload; artifact 18398978822 (19,220,551 bytes), ZIP SHA-256 3b997f55d6fadfa74d1585ab249c3732eb098addc61b55ef057816398b75358b. Package metadata remained app.circleciel 0.1.0, compileSdk 36.
