@@ -115,3 +115,7 @@ A read-only inspection of the current Keiyoushi JSON index found 1,842 extension
 - Refresh compares the current fingerprint with the pinned value and blocks if it changes. No automatic key rotation.
 - Index retrieval is HTTPS-only, manually follows at most three HTTPS redirects, applies connect/read timeouts, and caps response bytes before parsing.
 - This layer does not download APKs, install packages, verify APK signing certificates, or execute extension code.
+
+
+### APK preflight verifier
+The APK inspection layer reads package metadata with PackageManager and compares package ID, version code/name, the Tachiyomix extension feature, source-class metadata, API version, content warning, and SHA-256 signer fingerprints with a catalog entry and pinned store key. It is a read-only preflight: it does not install, grant permissions to, or execute the APK. API 28+ reads signing certificate history when there is one signer and current content signers for multi-signer packages; API 23–27 uses the legacy signature field. It does not claim to sandbox extensions or provide runtime compatibility.
