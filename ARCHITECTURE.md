@@ -106,3 +106,9 @@ Target low-end Android phones and tablets. Bound image decode size, prefetch dis
 - Current schema reference: `keiyoushi/extensions-source/.github/scripts/index.proto` (commit `a7c04fc1c551b50f05e8151354ba3cbc7b8e3a0d`), which identifies Tachiyomix `index/index.proto` as upstream and records repository-specific field additions. Re-check this schema before changing field mappings.
 - Index signing-key text is surfaced as metadata only. The parser does not prove that an APK matches that key, verify APK signatures, install packages, execute code, or establish a sandbox. Those remain separate mandatory security steps.
 - An index may embed its extension list (field 101) or point to a remote list (field 102). Remote-list fetching and repository-origin pinning are not yet implemented.
+
+
+## 13. Extension-list loading boundary
+- The index parser can decode embedded lists and separately hosted `ExtensionList` protobuf payloads, including bounded gzip decompression. URL resolution accepts relative URLs and absolute HTTPS URLs; HTTP, embedded credentials, and fragments are rejected.
+- External extension-list origins are untrusted metadata. Before network fetching is added, retain the index origin and resolved list origin, display origin changes, block redirects that leave the approved origin unless explicitly consented to, and cap response bytes/time. Never let a redirect silently change the trust origin.
+- Parsing metadata does not establish APK authenticity. Signing-key verification, package/version checks, and explicit install consent remain mandatory before any future installer.
