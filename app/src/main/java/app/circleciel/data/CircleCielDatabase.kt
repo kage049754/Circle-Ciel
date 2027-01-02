@@ -105,8 +105,8 @@ interface ExtensionStoreDao {
     suspend fun getStoreByUrl(repositoryUrl: String): ExtensionStoreEntity?
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun addStore(store: ExtensionStoreEntity)
-    @Query("UPDATE extension_stores SET lastCheckedAt = :checkedAt WHERE storeId = :storeId")
-    suspend fun updateLastChecked(storeId: String, checkedAt: Long)
+    @Query("UPDATE extension_stores SET name = :name, badgeLabel = :badgeLabel, lastCheckedAt = :checkedAt WHERE storeId = :storeId")
+    suspend fun updateStoreMetadata(storeId: String, name: String, badgeLabel: String, checkedAt: Long)
     @Query("DELETE FROM extension_stores WHERE storeId = :storeId")
     suspend fun removeStore(storeId: String)
 }
